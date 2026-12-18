@@ -242,8 +242,12 @@ form{padding:14px}
 <h2>📲 Convidar por link</h2>
 <p class="note">Gere um link e mande pelo WhatsApp. O técnico abre, coloca nome, e-mail e senha, e cria o acesso dele sozinho. O link vale uma vez, por 7 dias.</p>
 <label>Papel<select id="convp"><option value="tecnico">Técnico</option><option value="admin">Admin</option></select></label>
-<button class="add" type="button" id="convok">Gerar link e mandar no WhatsApp</button>
+<button class="add" type="button" id="convok">Gerar link de convite</button>
+<div id="convpronto" hidden style="display:grid;gap:8px">
 <p class="note" id="convout" style="word-break:break-all"></p>
+<a class="add" id="convzap" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;text-decoration:none">Enviar pelo meu WhatsApp</a>
+<button class="add" type="button" id="convcp" style="background:transparent;border:1px solid currentColor">Copiar link</button>
+</div>
 </div>
 <form id="cadf" class="adm">
 <h2>➕ Cadastrar funcionário</h2>
@@ -512,17 +516,22 @@ $('#plist').addEventListener('change',async e=>{const el=e.target.closest('[data
   perfis.set(id,{...old,papel:el.value});msg('Papel atualizado.');render()});
 
 /* Convite por link (admin) */
+let convLink='';
 $('#convok').addEventListener('click',async()=>{
   const b=$('#convok');b.disabled=true;b.textContent='Gerando…';
   const {data,error}=await sb.from('convites').insert({papel:$('#convp').value}).select('token').single();
-  b.disabled=false;b.textContent='Gerar link e mandar no WhatsApp';
+  b.disabled=false;b.textContent='Gerar outro link';
   if(error){msg('Não foi possível gerar o link: '+error.message);return}
-  const link=location.origin+location.pathname.replace(/[^/]*$/,'')+'convite.html?t='+data.token;
-  $('#convout').textContent='Link: '+link;
-  try{await navigator.clipboard.writeText(link)}catch(e){}
-  const txt='Oi! Esse é o seu convite para o painel de demandas da NovaNet. Abra o link e crie seu acesso: '+link;
-  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
-  msg('Link gerado e copiado.');
+  convLink=location.origin+location.pathname.replace(/[^/]*$/,'')+'convite.html?t='+data.token;
+  const txt='Oi! Esse é o seu convite para o painel de demandas da NovaNet. Abra o link e crie seu acesso: '+convLink;
+  $('#convout').textContent='Link pronto ('+($('#convp').value==='admin'?'Admin':'Técnico')+'): '+convLink;
+  $('#convzap').href='https://wa.me/?text='+encodeURIComponent(txt);
+  $('#convpronto').hidden=false;
+  msg('Link gerado. Toque em "Enviar pelo meu WhatsApp".');
+});
+$('#convcp').addEventListener('click',async()=>{
+  if(!convLink)return;
+  try{await navigator.clipboard.writeText(convLink);msg('Link copiado. Cole no WhatsApp da pessoa.')}catch(e){msg('Não deu pra copiar. Segure o link acima e copie.')}
 });
 /* Cadastro de funcionário (admin) */
 const FN_PAINEL=SUPABASE_URL+'/functions/v1/criar-usuario';
