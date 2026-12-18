@@ -70,6 +70,22 @@ nav button[aria-current=page]{color:var(--cyan)}
 .fer{color:var(--warn)}
 .mesbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .mesbar button{width:44px;min-height:44px;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:20px}
+.meses{display:flex;gap:8px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}
+.meses::-webkit-scrollbar{display:none}
+.meses button{flex:none;min-height:40px;padding:0 14px;border-radius:20px;background:var(--card);color:var(--mute);border:1px solid var(--line);font-weight:600;font-size:14px}
+.meses button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal .sem{text-align:center;font-size:12px;color:var(--mute);font-weight:600;padding-bottom:2px}
+.cal button{aspect-ratio:1;min-height:0;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-family:'Space Grotesk';font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.cal button.off{background:transparent;color:var(--mute);font-weight:600;border-style:dashed}
+.cal button.fer{color:var(--warn);border-color:rgba(245,158,11,.5)}
+.cal button.hoje{border:2px solid var(--cyan)}
+.cal button[aria-pressed=true]{background:#1E3A5F;border-color:var(--cyan)}
+.cal i{width:6px;height:6px;border-radius:3px;display:block}
+.cal i.ok{background:var(--ok)}.cal i.no{background:var(--warn)}.cal i.vz{background:transparent}
+.legenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute)}
+.legenda span{display:flex;align-items:center;gap:6px}
+.legenda b{width:12px;height:12px;border-radius:4px;display:inline-block}
 </style>
 </head>
 <body>
@@ -179,11 +195,23 @@ nav button[aria-current=page]{color:var(--cyan)}
 
 <!-- ESCALA -->
 <section id="v-escala" hidden>
-  <div style="display:flex;flex-direction:column;gap:12px">
-    <h1 style="font-size:26px">Minha escala</h1>
-    <div class="mesbar"><button type="button" id="e-ant" aria-label="Mês anterior">‹</button><p class="big" id="e-mes" style="text-transform:capitalize"></p><button type="button" id="e-prox" aria-label="Próximo mês">›</button></div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="mesbar"><h1 style="font-size:26px">Minha escala</h1>
+      <div style="display:flex;align-items:center;gap:6px"><button type="button" id="e-ant" aria-label="Ano anterior">‹</button><span class="big" id="e-ano"></span><button type="button" id="e-prox" aria-label="Próximo ano">›</button></div></div>
+    <div class="meses" id="e-meses" role="group" aria-label="Escolha o mês"></div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;padding:12px">
+      <p class="big" id="e-mes"></p>
+      <div class="cal" id="e-cal"></div>
+    </div>
+    <div class="card" id="e-det" style="display:flex;flex-direction:column;gap:4px"></div>
+    <div class="legenda">
+      <span><b style="background:var(--card);border:1px solid var(--line)"></b>Trabalho</span>
+      <span><b style="border:1px dashed var(--mute)"></b>Folga</span>
+      <span><b style="border:1px solid var(--warn)"></b>Feriado</span>
+      <span><i style="width:8px;height:8px;border-radius:4px;background:var(--ok);display:inline-block"></i>Ponto completo</span>
+      <span><i style="width:8px;height:8px;border-radius:4px;background:var(--warn);display:inline-block"></i>Faltou batida</span>
+    </div>
     <p class="mute" id="e-resumo"></p>
-    <div class="lista" id="e-lista"></div>
   </div>
 </section>
 
@@ -413,32 +441,59 @@ function diaEscala(d, ex){
   if(!(perfil.dias_semana||[1,2,3,4,5]).includes(iso)) return {off:true, txt:'Folga'};
   return {txt:horarioPadrao(), n:rotulos().length};
 }
-$('e-ant').onclick=()=>{ mesRef=new Date(mesRef.getFullYear(), mesRef.getMonth()-1, 1); escala(); };
-$('e-prox').onclick=()=>{ mesRef=new Date(mesRef.getFullYear(), mesRef.getMonth()+1, 1); escala(); };
+const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+let diaSel=null, cacheMes=null;
+$('e-ant').onclick=()=>{ mesRef=new Date(mesRef.getFullYear()-1, mesRef.getMonth(), 1); diaSel=null; escala(); };
+$('e-prox').onclick=()=>{ mesRef=new Date(mesRef.getFullYear()+1, mesRef.getMonth(), 1); diaSel=null; escala(); };
+$('e-meses').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; mesRef=new Date(mesRef.getFullYear(), +b.dataset.m, 1); diaSel=null; escala(); };
+$('e-cal').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; diaSel=b.dataset.k; desenharMes(); };
 async function escala(){
   if(!mesRef){ const a=new Date(); mesRef=new Date(a.getFullYear(), a.getMonth(), 1); }
   const ini=mesRef, fim=new Date(ini.getFullYear(), ini.getMonth()+1, 0);
-  $('e-mes').textContent = ini.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  $('e-ano').textContent=ini.getFullYear();
+  $('e-meses').innerHTML=MESES.map((m,i)=>'<button type="button" data-m="'+i+'" aria-pressed="'+(i===ini.getMonth())+'">'+m+'</button>').join('');
+  const at=$('e-meses').querySelector('[aria-pressed=true]'); if(at) at.scrollIntoView({inline:'center',block:'nearest'});
   const k1=chaveDia(new Date(ini.getFullYear(),ini.getMonth(),1,12)), k2=chaveDia(new Date(fim.getFullYear(),fim.getMonth(),fim.getDate(),12));
   const [{data:ex},{data:bs}] = await Promise.all([
     SB.from('escala_excecoes').select('*').gte('data',k1).lte('data',k2),
     SB.from('batidas').select('registrada_em').eq('perfil_id',perfil.id).gte('registrada_em',ini.toISOString()).lt('registrada_em',new Date(fim.getFullYear(),fim.getMonth(),fim.getDate()+1).toISOString())
   ]);
   const porDia={}; (bs||[]).forEach(b=>{ const k=chaveDia(new Date(b.registrada_em)); porDia[k]=(porDia[k]||0)+1; });
-  const inicioK=chaveDia(new Date(perfil.criado_em||Date.now())); const hojeK=chaveDia(new Date()); let trab=0, horas=0, html='';
+  cacheMes={ini,fim,ex:ex||[],porDia};
+  desenharMes();
+}
+function desenharMes(){
+  const {ini,fim,ex,porDia}=cacheMes;
+  const hojeK=chaveDia(new Date()), inicioK=chaveDia(new Date(perfil.criado_em||Date.now()));
+  const nomeMes=ini.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  $('e-mes').textContent=nomeMes.charAt(0).toUpperCase()+nomeMes.slice(1);
+  let html=['D','S','T','Q','Q','S','S'].map(x=>'<div class="sem" aria-hidden="true">'+x+'</div>').join('');
+  for(let i=0;i<ini.getDay();i++) html+='<div></div>';
+  let trab=0; const infos={};
+  if(!diaSel) diaSel = (hojeK>=chaveDia(new Date(ini.getFullYear(),ini.getMonth(),1,12)) && hojeK<=chaveDia(new Date(fim.getFullYear(),fim.getMonth(),fim.getDate(),12))) ? hojeK : chaveDia(new Date(ini.getFullYear(),ini.getMonth(),1,12));
   for(let dd=1; dd<=fim.getDate(); dd++){
-    const d=new Date(ini.getFullYear(), ini.getMonth(), dd, 12), k=chaveDia(d), info=diaEscala(d, escolherExc(ex||[],k));
+    const d=new Date(ini.getFullYear(), ini.getMonth(), dd, 12), k=chaveDia(d), info=diaEscala(d, escolherExc(ex,k));
+    infos[k]={d,info};
     if(!info.off) trab++;
-    let st='';
-    if(!info.off && k<hojeK && k>=inicioK){ const c=porDia[k]||0; st = c>=info.n ? '<span class="ok">Completo</span>' : c===0 ? '<span class="fer">Sem batida</span>' : '<span class="fer">'+c+' de '+info.n+' batidas</span>'; }
-    else if(k===hojeK) st='<span style="color:var(--cyan)">Hoje</span>';
-    html+='<div class="dia'+(info.off?' off':'')+(k===hojeK?' hoje':'')+'"><div class="n"><b>'+dd+'</b><small>'+DIAS[d.getDay()]+'</small></div><div class="h'+(info.fer?' fer':'')+(info.off&&!info.fer?' mute':'')+'"></div><div class="s">'+st+'</div></div>';
+    let dot='vz', st='';
+    if(!info.off && k<hojeK && k>=inicioK){ const c=porDia[k]||0; info.c=c; dot = c>=info.n?'ok':'no'; }
+    const cls=(info.off?' off':'')+(info.fer?' fer':'')+(k===hojeK?' hoje':'');
+    html+='<button type="button" class="'+cls.trim()+'" data-k="'+k+'" aria-pressed="'+(k===diaSel)+'" aria-label="Dia '+dd+'">'+dd+'<i class="'+dot+'"></i></button>';
   }
-  $('e-lista').innerHTML=html;
-  const hs=$('e-lista').querySelectorAll('.h'); let i=0;
-  for(let dd=1; dd<=fim.getDate(); dd++){ const d=new Date(ini.getFullYear(), ini.getMonth(), dd, 12); hs[i++].textContent=diaEscala(d, escolherExc(ex||[],chaveDia(d))).txt; }
+  $('e-cal').innerHTML=html;
+  const sel=infos[diaSel];
+  if(sel){
+    const tit=sel.d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+    const i=sel.info; let st='';
+    if(i.c!==undefined) st = i.c>=i.n ? 'Ponto completo' : i.c===0 ? 'Nenhuma batida nesse dia' : i.c+' de '+i.n+' batidas';
+    else if(diaSel===hojeK) st='Hoje';
+    $('e-det').innerHTML='<p class="mute"></p><p class="big"></p><p style="font-size:14px"></p>';
+    const ps=$('e-det').querySelectorAll('p');
+    ps[0].textContent=tit.charAt(0).toUpperCase()+tit.slice(1);
+    ps[1].textContent=i.txt; ps[1].className='big'+(i.fer?' fer':i.off?' mute':'');
+    ps[2].textContent=st; ps[2].className = st==='Ponto completo'?'ok':st&&st!=='Hoje'?'fer':'mute';
+  }
   $('e-resumo').textContent = trab+' dias de trabalho neste mês';
-  const h=$('e-lista').querySelector('.hoje'); if(h) h.scrollIntoView({block:'center'});
 }
 
 // HISTÓRICO
