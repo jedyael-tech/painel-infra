@@ -84,7 +84,7 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
 <form id="f">
 <h2>Nova demanda</h2>
 <label class="full">O que precisa ser feito<input id="t" required maxlength="160" placeholder="Ex.: trocar ONU da CTO 14"></label>
-<label>Local<input id="l" maxlength="60" placeholder="Bairro, POP, CTO"></label>
+<label>Local<input id="l" maxlength="160" placeholder="Bairro, POP, CTO"><button type="button" id="lgps" style="margin-top:6px;min-height:40px;border-radius:10px;border:1px solid rgba(34,211,238,.5);background:transparent;color:#22D3EE;font:inherit;font-weight:600;cursor:pointer">📍 Usar minha localização</button></label>
 <label>Tipo<select id="c"><option>Fibra</option><option>Rede/POP</option><option>Instalação</option><option>Manutenção</option><option>Chip 5G</option><option>Outro</option></select></label>
 <label>Prioridade<select id="p"><option>Alta</option><option selected>Média</option><option>Baixa</option></select></label>
 <label>Técnico<select id="r"><option value="">Sem técnico</option><option>Jarlison</option><option>Gustavo</option><option>Robson</option><option>Jarlison e Gustavo</option></select></label>
@@ -397,16 +397,33 @@ async function upd(id,patch){
   if(error){items.set(id,old);render();msg('Não foi possível salvar: '+error.message)}
 }
 
+let novaLoc=null;
+$('#lgps').addEventListener('click',()=>{
+  const b=$('#lgps');
+  if(!navigator.geolocation){msg('Este aparelho não permite pegar a localização.');return}
+  b.disabled=true;b.textContent='📍 Buscando…';
+  navigator.geolocation.getCurrentPosition(async p=>{
+    novaLoc={lat:p.coords.latitude,lng:p.coords.longitude,precisao:p.coords.accuracy,em:new Date().toISOString(),por:nome};
+    let end='';
+    try{const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat='+novaLoc.lat+'&lon='+novaLoc.lng,{headers:{'Accept-Language':'pt-BR'}});const j=await r.json();
+      const a=j.address||{};end=[[a.road,a.house_number].filter(Boolean).join(', '),a.suburb||a.neighbourhood||a.village,a.city||a.town||a.municipality].filter(Boolean).join(' - ');}catch(e){}
+    $('#l').value=(end||(novaLoc.lat.toFixed(5)+', '+novaLoc.lng.toFixed(5))).slice(0,160);
+    b.disabled=false;b.textContent='📍 Localização marcada ✓';msg('Localização marcada. Ela fica salva na demanda.');
+  },err=>{
+    b.disabled=false;b.textContent='📍 Usar minha localização';
+    msg(err.code===1?'Permita o acesso à localização: Ajustes > Privacidade > Serviços de Localização > Safari Websites.':'Não foi possível pegar a localização. Tente de novo ao ar livre.');
+  },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+});
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();const t=$('#t').value.trim();if(!t)return;
   const btn=$('#f .add');btn.disabled=true;
   const fotos=await enviaFotos($('#ph').files);
-  const row={titulo:t,local:$('#l').value.trim(),tipo:$('#c').value,prioridade:$('#p').value,resp:$('#r').value||null,agendado:dIso($('#ag').value),prazo:$('#d').value||null,status:'aberta',fotos,criado_por_nome:nome};
+  const row={locais:novaLoc?[novaLoc]:[],titulo:t,local:$('#l').value.trim(),tipo:$('#c').value,prioridade:$('#p').value,resp:$('#r').value||null,agendado:dIso($('#ag').value),prazo:$('#d').value||null,status:'aberta',fotos,criado_por_nome:nome};
   const {data,error}=await sb.from('demandas').insert(row).select().single();
   btn.disabled=false;
   if(error){msg('Não foi possível salvar: '+error.message);return}
   items.set(data.id,data);render();
-  $('#t').value='';$('#l').value='';$('#d').value='';$('#ag').value='';$('#r').value='';$('#ph').value='';$('#t').focus();
+  novaLoc=null;$('#lgps').textContent='📍 Usar minha localização';$('#t').value='';$('#l').value='';$('#d').value='';$('#ag').value='';$('#r').value='';$('#ph').value='';$('#t').focus();
 });
 $('#list').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
