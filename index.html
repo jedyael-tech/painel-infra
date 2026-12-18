@@ -238,6 +238,13 @@ form{padding:14px}
 <h2 class="sec">Equipe</h2>
 <p class="note">Admin: lança entregas, devoluções e ajustes de estoque, cadastra materiais, exclui demandas, fecha demandas sem evidência e define os papéis. Técnico: cria e agenda demandas, envia fotos e localização, comenta, registra material usado e marca Feito/Não feito (Feito exige foto e localização).</p>
 <div id="plist"></div>
+<div id="convb" class="adm" style="gap:10px;margin:0 0 14px">
+<h2>📲 Convidar por link</h2>
+<p class="note">Gere um link e mande pelo WhatsApp. O técnico abre, coloca nome, e-mail e senha, e cria o acesso dele sozinho. O link vale uma vez, por 7 dias.</p>
+<label>Papel<select id="convp"><option value="tecnico">Técnico</option><option value="admin">Admin</option></select></label>
+<button class="add" type="button" id="convok">Gerar link e mandar no WhatsApp</button>
+<p class="note" id="convout" style="word-break:break-all"></p>
+</div>
 <form id="cadf" class="adm">
 <h2>➕ Cadastrar funcionário</h2>
 <p class="note full">Preencha uma vez e escolha onde ele vai ter acesso. A mesma senha vale para os dois.</p>
@@ -504,6 +511,19 @@ $('#plist').addEventListener('change',async e=>{const el=e.target.closest('[data
   if(error){msg(error.message.includes('pelo menos um')?'O sistema precisa ter pelo menos um administrador.':'Não foi possível mudar: '+error.message);el.value=old.papel;return}
   perfis.set(id,{...old,papel:el.value});msg('Papel atualizado.');render()});
 
+/* Convite por link (admin) */
+$('#convok').addEventListener('click',async()=>{
+  const b=$('#convok');b.disabled=true;b.textContent='Gerando…';
+  const {data,error}=await sb.from('convites').insert({papel:$('#convp').value}).select('token').single();
+  b.disabled=false;b.textContent='Gerar link e mandar no WhatsApp';
+  if(error){msg('Não foi possível gerar o link: '+error.message);return}
+  const link=location.origin+location.pathname.replace(/[^/]*$/,'')+'convite.html?t='+data.token;
+  $('#convout').textContent='Link: '+link;
+  try{await navigator.clipboard.writeText(link)}catch(e){}
+  const txt='Oi! Esse é o seu convite para o painel de demandas da NovaNet. Abra o link e crie seu acesso: '+link;
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+  msg('Link gerado e copiado.');
+});
 /* Cadastro de funcionário (admin) */
 const FN_PAINEL=SUPABASE_URL+'/functions/v1/criar-usuario';
 const FN_PONTO='https://bqslfwpglfkdbodirtci.supabase.co/functions/v1/cadastro-admin';

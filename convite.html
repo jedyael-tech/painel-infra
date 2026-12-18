@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convite · NovaNet Infra</title>
+<link rel="icon" href="logo.jpg">
+<meta name="theme-color" content="#0A1628">
+<style>
+:root{--bg:#0A1628;--card:#12233D;--line:#23395B;--ink:#F1F5F9;--mute:#94A3B8;--cyan:#22D3EE;--no:#FF7A7A;--ok:#34D399}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;min-height:100dvh}
+main{max-width:440px;margin:0 auto;padding:7vh 20px 40px;display:flex;flex-direction:column;gap:14px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px}
+.brand img{width:40px;height:40px;border-radius:10px}
+h1{margin:0;font-size:26px;line-height:1.15}
+p{margin:0}.mute{color:var(--mute);font-size:14px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px;font:inherit}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+button,.btn{min-height:50px;border-radius:14px;border:0;background:var(--cyan);color:var(--bg);font:inherit;font-weight:700;font-size:17px;cursor:pointer;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.btn2{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.err{color:var(--no);font-size:14px;min-height:1.2em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="logo.jpg" alt="">NovaNet Infra</div>
+
+  <section id="v-checando"><p class="mute">Conferindo o convite…</p></section>
+
+  <section id="v-erro" hidden class="card"><h1>Convite indisponível</h1><p id="e-msg" class="mute"></p></section>
+
+  <form id="f" hidden style="display:flex;flex-direction:column;gap:12px">
+    <h1>Crie seu acesso</h1>
+    <p class="mute">Você foi convidado para o painel de demandas da infra. Preencha seus dados e crie sua senha.</p>
+    <label>Seu nome<input id="n" required maxlength="80" autocomplete="name" placeholder="Ex.: Jarlison Silva"></label>
+    <label>Seu e-mail (vai ser seu login)<input id="e" type="email" required maxlength="120" autocomplete="email" placeholder="nome@email.com"></label>
+    <label>Crie uma senha (mínimo 6)<input id="s" type="password" required minlength="6" autocomplete="new-password"></label>
+    <p class="err" id="err" role="alert"></p>
+    <button type="submit" id="ok">Criar meu acesso</button>
+  </form>
+
+  <section id="v-pronto" hidden class="card">
+    <h1>Pronto!</h1>
+    <p>Seu acesso ao painel foi criado. Entre com o seu e-mail e a senha que você acabou de criar.</p>
+    <p id="aviso" class="mute"></p>
+    <a class="btn" href="./">Entrar no painel</a>
+    <p class="mute" style="margin-top:6px">Também vai usar o app de ponto? Faça o cadastro lá. O código da empresa já vai preenchido.</p>
+    <a class="btn btn2" href="https://ponto.novanetce.com.br/?c=2E5011">Cadastrar no app de ponto</a>
+  </section>
+</main>
+<script>
+const FN='https://ihzsvsobsnfzyxlubpuw.supabase.co/functions/v1/aceitar-convite';
+const KEY='sb_publishable_ZI0WJxsBi4qAQAvMOhKEEQ_5wnbZtMS';
+const $=id=>document.getElementById(id);
+const token=new URLSearchParams(location.search).get('t')||'';
+async function chamar(body){
+  const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json',apikey:KEY},body:JSON.stringify(Object.assign({token},body))});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||j.erro) throw new Error(j.erro||'Erro '+r.status);
+  return j;
+}
+function mostra(id){['v-checando','v-erro','f','v-pronto'].forEach(x=>$(x).hidden=x!==id);}
+(async()=>{
+  if(!token){$('e-msg').textContent='Este link está incompleto. Peça um novo ao administrador.';mostra('v-erro');return}
+  try{await chamar({checar:true});mostra('f');$('n').focus();}
+  catch(x){$('e-msg').textContent=x.message;mostra('v-erro');}
+})();
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();$('err').textContent='';
+  const b=$('ok');b.disabled=true;b.textContent='Criando…';
+  try{const j=await chamar({nome:$('n').value.trim(),email:$('e').value.trim(),senha:$('s').value});
+    if(j.aviso)$('aviso').textContent=j.aviso; mostra('v-pronto');}
+  catch(x){$('err').textContent=x.message;}
+  b.disabled=false;b.textContent='Criar meu acesso';
+});
+</script>
+</body>
+</html>

@@ -354,7 +354,7 @@ $('f-cad').onsubmit = async e=>{
 // INÍCIO
 async function iniciar(){
   const {data:{session}} = await SB.auth.getSession();
-  if(!session){ ir('login'); return; }
+  if(!session){ const cod=new URLSearchParams(location.search).get('c'); if(cod){ $('c-cod').value=cod.toUpperCase().slice(0,12); ir('cadastro'); } else ir('login'); return; }
   const {data} = await SB.from('perfis').select('*').eq('id',session.user.id).maybeSingle();
   if(!data){ ir('cadastro'); return; }
   perfil = data;
