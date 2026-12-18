@@ -54,6 +54,12 @@ nav button[aria-current=page]{color:var(--cyan)}
 .item{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
 .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#1C3355}
 .tag.atraso{background:rgba(245,158,11,.18);color:var(--warn)}
+.pess{display:flex;flex-direction:column;gap:8px}
+.pess .top2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.bats{display:flex;flex-wrap:wrap;gap:8px}
+.bat{display:flex;align-items:center;gap:8px;background:#0D1C33;border:1px solid var(--line);border-radius:12px;padding:6px 10px 6px 6px;color:var(--ink);text-decoration:none;font-size:14px}
+.bat img{width:36px;height:36px;border-radius:8px;object-fit:cover;background:#1C3355}
+.mini{min-height:36px;padding:0 12px;font-size:13px;font-weight:600;border-radius:10px;background:transparent;color:var(--mute);border:1px solid var(--line)}
 .ok{color:var(--ok)}
 .comp{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
 .check{width:72px;height:72px;border-radius:50%;background:rgba(52,211,153,.15);display:flex;align-items:center;justify-content:center}
@@ -235,6 +241,17 @@ nav button[aria-current=page]{color:var(--cyan)}
   </div>
 </section>
 
+<!-- EQUIPE (gestor) -->
+<section id="v-equipe" hidden>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <h1 style="font-size:26px">Equipe</h1>
+    <div class="mesbar" style="flex-wrap:nowrap"><button type="button" id="q-ant" aria-label="Dia anterior">‹</button><p id="q-dia" style="text-align:center;flex:1;font-weight:700;font-size:16px"></p><button type="button" id="q-prox" aria-label="Próximo dia">›</button></div>
+    <p class="mute" id="q-resumo"></p>
+    <div class="lista" id="q-lista"></div>
+    <p class="mute" style="font-size:13px">Toque numa batida para ver o local no mapa.</p>
+  </div>
+</section>
+
 <!-- HISTÓRICO -->
 <section id="v-hist" hidden>
   <div style="display:flex;flex-direction:column;gap:14px">
@@ -248,6 +265,7 @@ nav button[aria-current=page]{color:var(--cyan)}
 <nav id="nav" hidden>
   <button data-ir="inicio" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Início</button>
   <button data-ir="escala"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala</button>
+  <button data-ir="equipe" id="nav-equipe" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4 1.6 4.5 4"/></svg>Equipe</button>
   <button data-ir="hist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Histórico</button>
 </nav>
 
@@ -270,12 +288,13 @@ function ir(v, voltar){
   const atual = document.querySelector('section:not([hidden])');
   if(atual && !voltar && atual.id!=='v-'+v) pilha.push(atual.id.slice(2));
   document.querySelectorAll('section').forEach(s=>s.hidden = s.id!=='v-'+v);
-  $('nav').hidden = !['inicio','escala','hist'].includes(v);
+  $('nav').hidden = !['inicio','escala','equipe','hist'].includes(v);
   document.querySelectorAll('nav button').forEach(b=>b.dataset.ir===v ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
   if(v!=='bater') pararCamera();
   if(v==='inicio') carregar();
   if(v==='hist') historico();
   if(v==='escala') escala();
+  if(v==='equipe') equipe();
   if(v==='bater') abrirBater();
   window.scrollTo(0,0);
 }
@@ -341,6 +360,7 @@ async function iniciar(){
   perfil = data;
   const {data:emp} = await SB.from('empresas').select('rodizio_inicio,rodizio_ciclo').maybeSingle();
   empresa = emp || {};
+  $('nav-equipe').hidden = data.papel!=='gestor';
   const {count} = await SB.from('aceites_termos').select('id',{count:'exact',head:true}).eq('perfil_id',data.id);
   if(!data.foto_path || !count){
     $('k-fotolinha').hidden = !!data.foto_path; $('k-termoslinha').hidden = !!count;
@@ -554,6 +574,65 @@ function desenharMes(){
     ps[2].textContent=st; ps[2].className = st==='Ponto completo'?'ok':st&&st!=='Hoje'?'fer':'mute';
   }
   $('e-resumo').textContent = trab+' dias de trabalho neste mês';
+}
+
+// EQUIPE (gestor)
+let diaEq=null;
+$('q-ant').onclick=()=>{ diaEq=new Date(diaEq.getTime()-864e5); equipe(); };
+$('q-prox').onclick=()=>{ diaEq=new Date(diaEq.getTime()+864e5); equipe(); };
+function comoPerfil(p, fn){ const eu=perfil; perfil=p; try{ return fn(); } finally { perfil=eu; } }
+async function equipe(){
+  if(!diaEq) diaEq=new Date();
+  const k=chaveDia(diaEq), hojeK=chaveDia(new Date());
+  const t=diaEq.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Fortaleza'});
+  $('q-dia').textContent=(k===hojeK?'Hoje, ':'')+t;
+  const ini=new Date(k+'T00:00:00-03:00'), fim=new Date(ini.getTime()+864e5);
+  const [{data:ps},{data:ex},{data:bs}] = await Promise.all([
+    SB.from('perfis').select('*').eq('ativo',true).order('nome'),
+    SB.from('escala_excecoes').select('*').eq('data',k),
+    SB.from('batidas').select('*').gte('registrada_em',ini.toISOString()).lt('registrada_em',fim.toISOString()).order('registrada_em')
+  ]);
+  const fotos={}; const caminhos=(bs||[]).map(b=>b.foto_path).filter(Boolean);
+  if(caminhos.length){ const {data:urls}=await SB.storage.from('fotos').createSignedUrls(caminhos,3600); (urls||[]).forEach(u=>{ if(u.signedUrl) fotos[u.path]=u.signedUrl; }); }
+  const l=$('q-lista'); l.innerHTML=''; let trab=0, presentes=0, faltas=0, atrasos=0;
+  (ps||[]).forEach(p=>{
+    const meus=(bs||[]).filter(b=>b.perfil_id===p.id);
+    const info=comoPerfil(p,()=>diaEscala(new Date(k+'T12:00:00-03:00'), escolherExc(ex||[],k)));
+    const card=document.createElement('div'); card.className='card pess';
+    const top=document.createElement('div'); top.className='top2';
+    const nm=document.createElement('div'); nm.innerHTML='<p style="font-weight:700"></p><p class="mute" style="font-size:13px"></p>';
+    nm.children[0].textContent=p.nome+(p.papel==='gestor'?' · gestor':''); nm.children[1].textContent=info.txt.replace('\n',' · ');
+    const st=document.createElement('span'); st.className='tag';
+    if(info.off){ st.textContent=info.fer?'Feriado':'Folga'; }
+    else { trab++; if(meus.length){ presentes++; st.textContent=meus.length+' de '+info.n+' batidas'; st.className='tag'+(meus.length>=info.n?'':' atraso'); }
+      else if(k<hojeK || (k===hojeK && new Date()>new Date(k+'T'+p.horario_entrada.slice(0,5)+':00-03:00'))){ faltas++; st.textContent='Sem batida'; st.className='tag atraso'; }
+      else st.textContent='Ainda não começou'; }
+    top.append(nm,st); card.append(top);
+    if(meus.length){
+      const bx=document.createElement('div'); bx.className='bats';
+      const nomes=comoPerfil(p,()=>rotulos());
+      meus.forEach((b,i)=>{
+        const a=document.createElement('a'); a.className='bat'; a.target='_blank'; a.rel='noopener';
+        if(b.latitude!=null) a.href='https://www.google.com/maps?q='+b.latitude+','+b.longitude;
+        const img=document.createElement(fotos[b.foto_path]?'img':'span'); if(fotos[b.foto_path]){ img.alt='Foto da batida'; img.src=fotos[b.foto_path]; } else { img.style.cssText='width:36px;height:36px;border-radius:8px;background:#1C3355;display:block'; }
+        const tx=document.createElement('span'); const h=hm(new Date(b.registrada_em));
+        const at=comoPerfil(p,()=>atrasoTag(b,i)); if(at) atrasos++;
+        tx.innerHTML='<b></b><br><small class="mute"></small>'+at; tx.querySelector('b').textContent=h; tx.querySelector('small').textContent=nomes[i]||(b.tipo==='entrada'?'Entrada':'Saída');
+        a.append(img,tx); bx.append(a);
+      });
+      card.append(bx);
+    }
+    if(p.id!==perfil.id){
+      const bt=document.createElement('button'); bt.type='button'; bt.className='mini'; bt.style.alignSelf='flex-start';
+      bt.textContent=p.papel==='gestor'?'Tirar de gestor':'Tornar gestor';
+      bt.onclick=async()=>{ const novo=p.papel==='gestor'?'funcionario':'gestor';
+        if(!confirm((novo==='gestor'?'Tornar ':'Tirar ')+p.nome+(novo==='gestor'?' gestor? Ele vai ver as batidas de toda a equipe.':' de gestor?'))) return;
+        const {error}=await SB.from('perfis').update({papel:novo}).eq('id',p.id); if(error){ alert('Não deu pra mudar.'); return; } equipe(); };
+      card.append(bt);
+    }
+    l.append(card);
+  });
+  $('q-resumo').textContent = trab+' escalados · '+presentes+' bateram ponto · '+faltas+' sem batida'+(atrasos?' · '+atrasos+' atraso'+(atrasos>1?'s':''):'');
 }
 
 // HISTÓRICO
