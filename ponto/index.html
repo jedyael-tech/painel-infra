@@ -59,6 +59,17 @@ nav button[aria-current=page]{color:var(--cyan)}
 .check{width:72px;height:72px;border-radius:50%;background:rgba(52,211,153,.15);display:flex;align-items:center;justify-content:center}
 .termos{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:10px}
 .termos h2{color:var(--ink);font-size:20px}
+.dia{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
+.dia.hoje{border-color:var(--cyan)}
+.dia.off{background:transparent}
+.dia .n{width:44px;text-align:center;flex:none}
+.dia .n b{display:block;font-family:'Space Grotesk';font-size:20px;line-height:1}
+.dia .n small{font-size:12px;color:var(--mute);text-transform:capitalize}
+.dia .h{flex:1;font-size:15px}
+.dia .s{font-size:12px;text-align:right;flex:none}
+.fer{color:var(--warn)}
+.mesbar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mesbar button{width:44px;min-height:44px;padding:0;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:20px}
 </style>
 </head>
 <body>
@@ -165,6 +176,16 @@ nav button[aria-current=page]{color:var(--cyan)}
   </div>
 </section>
 
+<!-- ESCALA -->
+<section id="v-escala" hidden>
+  <div style="display:flex;flex-direction:column;gap:12px">
+    <h1 style="font-size:26px">Minha escala</h1>
+    <div class="mesbar"><button type="button" id="e-ant" aria-label="Mês anterior">‹</button><p class="big" id="e-mes" style="text-transform:capitalize"></p><button type="button" id="e-prox" aria-label="Próximo mês">›</button></div>
+    <p class="mute" id="e-resumo"></p>
+    <div class="lista" id="e-lista"></div>
+  </div>
+</section>
+
 <!-- HISTÓRICO -->
 <section id="v-hist" hidden>
   <div style="display:flex;flex-direction:column;gap:14px">
@@ -177,6 +198,7 @@ nav button[aria-current=page]{color:var(--cyan)}
 
 <nav id="nav" hidden>
   <button data-ir="inicio" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Início</button>
+  <button data-ir="escala"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Escala</button>
   <button data-ir="hist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Histórico</button>
 </nav>
 
@@ -199,11 +221,12 @@ function ir(v, voltar){
   const atual = document.querySelector('section:not([hidden])');
   if(atual && !voltar && atual.id!=='v-'+v) pilha.push(atual.id.slice(2));
   document.querySelectorAll('section').forEach(s=>s.hidden = s.id!=='v-'+v);
-  $('nav').hidden = !['inicio','hist'].includes(v);
+  $('nav').hidden = !['inicio','escala','hist'].includes(v);
   document.querySelectorAll('nav button').forEach(b=>b.dataset.ir===v ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
   if(v!=='bater') pararCamera();
   if(v==='inicio') carregar();
   if(v==='hist') historico();
+  if(v==='escala') escala();
   if(v==='bater') abrirBater();
   window.scrollTo(0,0);
 }
@@ -274,8 +297,13 @@ async function carregar(){
   const h = +agora.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/Fortaleza'});
   $('i-ola').textContent = (h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', '+perfil.nome.split(' ')[0];
   const f=t=>t.slice(0,5);
-  $('i-hor').textContent = temAlmoco() ? f(perfil.horario_entrada)+'–'+f(perfil.intervalo_inicio)+' · '+f(perfil.intervalo_fim)+'–'+f(perfil.horario_saida) : f(perfil.horario_entrada)+' às '+f(perfil.horario_saida);
-  $('i-hor').style.fontSize = temAlmoco() ? '17px' : '';
+  $('i-hor').textContent = temAlmoco() ? f(perfil.horario_entrada)+'–'+f(perfil.intervalo_inicio)+'\n'+f(perfil.intervalo_fim)+'–'+f(perfil.horario_saida) : f(perfil.horario_entrada)+' às '+f(perfil.horario_saida);
+  $('i-hor').style.whiteSpace='pre-line'; $('i-hor').style.fontSize = temAlmoco() ? '18px' : '';
+  const hoje = chaveDia(agora);
+  const {data:exHoje} = await SB.from('escala_excecoes').select('*').eq('data',hoje);
+  const dHoje = diaEscala(agora, escolherExc(exHoje||[], hoje));
+  if(dHoje.off){ $('i-hor').textContent = dHoje.txt; $('i-hor').style.fontSize='17px'; }
+  else if(dHoje.especial){ $('i-hor').textContent = dHoje.txt; }
   const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString();
   const {data} = await SB.from('batidas').select('*').eq('perfil_id',perfil.id).gte('registrada_em',inicioMes).order('registrada_em');
   const bs = data||[];
@@ -356,6 +384,50 @@ $('b-ok').onclick = async ()=>{
   }catch(x){ err.textContent=x.message; $('b-snap').hidden=true; v.hidden=false; }
   $('b-ok').disabled=false; const r2=$('i-bater').dataset.rotulo||'Entrada'; $('b-ok').textContent='Confirmar '+r2.charAt(0).toLowerCase()+r2.slice(1);
 };
+
+// ESCALA DO MÊS
+const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
+let mesRef=null;
+function escolherExc(lista, chave){ const l=lista.filter(x=>x.data===chave); return l.find(x=>x.perfil_id===perfil.id) || l.find(x=>!x.perfil_id) || null; }
+function horarioPadrao(){ const f=t=>t.slice(0,5); return temAlmoco() ? f(perfil.horario_entrada)+'–'+f(perfil.intervalo_inicio)+' · '+f(perfil.intervalo_fim)+'–'+f(perfil.horario_saida) : f(perfil.horario_entrada)+'–'+f(perfil.horario_saida); }
+function diaEscala(d, ex){
+  if(ex){
+    if(ex.tipo==='feriado') return {off:true, fer:true, txt:'Feriado'+(ex.descricao?': '+ex.descricao:'')};
+    if(ex.tipo==='folga') return {off:true, txt:'Folga'+(ex.descricao?': '+ex.descricao:'')};
+    if(ex.tipo==='ferias') return {off:true, txt:'Férias'};
+    if(ex.tipo==='horario_especial') return {especial:true, txt:(ex.entrada||'').slice(0,5)+'–'+(ex.saida||'').slice(0,5)+(ex.descricao?' ('+ex.descricao+')':''), n:2};
+  }
+  const iso = ((d.getDay()+6)%7)+1;
+  if(!(perfil.dias_semana||[1,2,3,4,5]).includes(iso)) return {off:true, txt:'Folga'};
+  return {txt:horarioPadrao(), n:rotulos().length};
+}
+$('e-ant').onclick=()=>{ mesRef=new Date(mesRef.getFullYear(), mesRef.getMonth()-1, 1); escala(); };
+$('e-prox').onclick=()=>{ mesRef=new Date(mesRef.getFullYear(), mesRef.getMonth()+1, 1); escala(); };
+async function escala(){
+  if(!mesRef){ const a=new Date(); mesRef=new Date(a.getFullYear(), a.getMonth(), 1); }
+  const ini=mesRef, fim=new Date(ini.getFullYear(), ini.getMonth()+1, 0);
+  $('e-mes').textContent = ini.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const k1=chaveDia(new Date(ini.getFullYear(),ini.getMonth(),1,12)), k2=chaveDia(new Date(fim.getFullYear(),fim.getMonth(),fim.getDate(),12));
+  const [{data:ex},{data:bs}] = await Promise.all([
+    SB.from('escala_excecoes').select('*').gte('data',k1).lte('data',k2),
+    SB.from('batidas').select('registrada_em').eq('perfil_id',perfil.id).gte('registrada_em',ini.toISOString()).lt('registrada_em',new Date(fim.getFullYear(),fim.getMonth(),fim.getDate()+1).toISOString())
+  ]);
+  const porDia={}; (bs||[]).forEach(b=>{ const k=chaveDia(new Date(b.registrada_em)); porDia[k]=(porDia[k]||0)+1; });
+  const inicioK=chaveDia(new Date(perfil.criado_em||Date.now())); const hojeK=chaveDia(new Date()); let trab=0, horas=0, html='';
+  for(let dd=1; dd<=fim.getDate(); dd++){
+    const d=new Date(ini.getFullYear(), ini.getMonth(), dd, 12), k=chaveDia(d), info=diaEscala(d, escolherExc(ex||[],k));
+    if(!info.off) trab++;
+    let st='';
+    if(!info.off && k<hojeK && k>=inicioK){ const c=porDia[k]||0; st = c>=info.n ? '<span class="ok">Completo</span>' : c===0 ? '<span class="fer">Sem batida</span>' : '<span class="fer">'+c+' de '+info.n+' batidas</span>'; }
+    else if(k===hojeK) st='<span style="color:var(--cyan)">Hoje</span>';
+    html+='<div class="dia'+(info.off?' off':'')+(k===hojeK?' hoje':'')+'"><div class="n"><b>'+dd+'</b><small>'+DIAS[d.getDay()]+'</small></div><div class="h'+(info.fer?' fer':'')+(info.off&&!info.fer?' mute':'')+'"></div><div class="s">'+st+'</div></div>';
+  }
+  $('e-lista').innerHTML=html;
+  const hs=$('e-lista').querySelectorAll('.h'); let i=0;
+  for(let dd=1; dd<=fim.getDate(); dd++){ const d=new Date(ini.getFullYear(), ini.getMonth(), dd, 12); hs[i++].textContent=diaEscala(d, escolherExc(ex||[],chaveDia(d))).txt; }
+  $('e-resumo').textContent = trab+' dias de trabalho neste mês';
+  const h=$('e-lista').querySelector('.hoje'); if(h) h.scrollIntoView({block:'center'});
+}
 
 // HISTÓRICO
 async function historico(){
