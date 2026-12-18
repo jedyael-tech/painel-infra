@@ -132,6 +132,25 @@ nav button[aria-current=page]{color:var(--cyan)}
   </form>
 </section>
 
+<!-- COMPLETAR CADASTRO (quando o admin cadastrou pelo painel) -->
+<section id="v-completar" hidden>
+  <form id="f-comp" style="display:flex;flex-direction:column;gap:12px">
+    <div><p style="color:var(--cyan);font-size:13px;font-weight:600">PRIMEIRO ACESSO</p><h1 style="font-size:26px;margin-top:4px">Falta pouco</h1><p class="mute" id="k-ola" style="margin-top:6px">Seu cadastro foi feito pela empresa. Tire sua foto e aceite os termos para começar a bater o ponto.</p></div>
+    <div style="display:flex;align-items:center;gap:14px" id="k-fotolinha">
+      <button type="button" class="foto" id="k-fotobtn" aria-label="Tirar sua foto"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <div><p style="font-weight:600">Tirar sua foto</p><p class="mute">Ela fica no seu cadastro e confere seu rosto nas batidas</p></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px" id="k-termoslinha">
+      <p style="font-weight:600;font-size:14px">Termos do ponto</p>
+      <p class="mute" style="font-size:13px">O app guarda seu rosto e sua localização só na hora de cada batida. Você recebe um comprovante a cada batida. <button type="button" class="link" data-ir="termos" style="min-height:0;font-size:13px">Ler os termos completos</button></p>
+      <label class="chk"><input type="checkbox" id="k-aceite">Li e aceito os termos e o uso do meu rosto e da minha localização</label>
+    </div>
+    <p class="err" id="k-err" role="alert"></p>
+    <button class="btn" type="submit" id="k-ok">Concluir</button>
+    <button class="btn2" type="button" id="k-sair">Sair</button>
+  </form>
+</section>
+
 <!-- TERMOS -->
 <section id="v-termos" hidden>
   <div class="termos">
@@ -279,7 +298,8 @@ $('c-fotobtn').onclick = ()=> $('c-fotoinput').click();
 $('c-fotoinput').onchange = async e=>{
   const f = e.target.files[0]; if(!f) return;
   fotoCad = await reduzir(f);
-  $('c-fotobtn').innerHTML = '<img alt="Sua foto" src="'+URL.createObjectURL(fotoCad)+'">';
+  const im = '<img alt="Sua foto" src="'+URL.createObjectURL(fotoCad)+'">';
+  $('c-fotobtn').innerHTML = im; $('k-fotobtn').innerHTML = im;
 };
 function reduzir(arquivoOuCanvas){
   return new Promise(res=>{
@@ -318,8 +338,37 @@ async function iniciar(){
   if(!session){ ir('login'); return; }
   const {data} = await SB.from('perfis').select('*').eq('id',session.user.id).maybeSingle();
   if(!data){ ir('cadastro'); return; }
-  perfil = data; pilha=[]; ir('inicio');
+  perfil = data;
+  const {count} = await SB.from('aceites_termos').select('id',{count:'exact',head:true}).eq('perfil_id',data.id);
+  if(!data.foto_path || !count){
+    $('k-fotolinha').hidden = !!data.foto_path; $('k-termoslinha').hidden = !!count;
+    $('k-aceite').required = !count;
+    $('k-ola').textContent = 'Olá, '+data.nome.split(' ')[0]+'! Seu cadastro foi feito pela empresa. '+(!data.foto_path&&!count?'Tire sua foto e aceite os termos':!count?'Aceite os termos':'Tire sua foto')+' para começar a bater o ponto.';
+    pilha=[]; ir('completar'); return;
+  }
+  pilha=[]; ir('inicio');
 }
+// COMPLETAR CADASTRO
+$('k-fotobtn').onclick = ()=> $('c-fotoinput').click();
+$('k-sair').onclick = async()=>{ await SB.auth.signOut(); perfil=null; pilha=[]; ir('login'); };
+$('f-comp').onsubmit = async e=>{
+  e.preventDefault(); const err=$('k-err'); err.textContent='';
+  const precisaFoto = !$('k-fotolinha').hidden, precisaTermos = !$('k-termoslinha').hidden;
+  if(precisaFoto && !fotoCad){ err.textContent='Tire sua foto primeiro.'; return; }
+  if(precisaTermos && !$('k-aceite').checked){ err.textContent='Marque que aceita os termos.'; return; }
+  $('k-ok').disabled=true; $('k-ok').textContent='Salvando…';
+  try{
+    if(precisaTermos){ const {error} = await SB.rpc('aceitar_termos',{p_versao_termos:TERMOS,p_dispositivo:navigator.userAgent.slice(0,200)}); if(error) throw new Error('Não foi possível salvar o aceite. Tente de novo.'); }
+    if(precisaFoto){
+      const path = perfil.id+'/cadastro-'+Date.now()+'.jpg';
+      const {error:e3} = await SB.storage.from('fotos').upload(path, fotoCad, {contentType:'image/jpeg',upsert:false});
+      if(e3) throw new Error('Não foi possível enviar a foto. Tente de novo.');
+      await SB.rpc('salvar_foto_cadastro',{p_path:path});
+    }
+    await iniciar();
+  }catch(x){ err.textContent=x.message; }
+  $('k-ok').disabled=false; $('k-ok').textContent='Concluir';
+};
 async function carregar(){
   if(!perfil) return;
   const agora = new Date();

@@ -139,6 +139,8 @@ li.feito h3{text-decoration:line-through;color:var(--mute)}
 .tec table{width:100%;border-collapse:collapse;font-size:15px}.tec td{padding:5px 0;border-bottom:1px solid var(--line)}.tec td:last-child{text-align:right;font-weight:600}
 .neg{color:var(--no)}
 .adm{display:none}body.admin .adm{display:grid}
+.chk{display:flex;align-items:center;gap:10px;color:var(--ink,#fff);font-weight:600;font-size:15px}.chk input{width:20px;height:20px;min-height:0;accent-color:var(--cyan);margin:0}
+#cadf [hidden]{display:none}
 .hist{list-style:none;margin:0 0 40px;padding:0;display:grid;gap:6px}.hist li{display:block;padding:10px 12px;font-size:14px;border-left-width:4px}
 .hist li.entrega,.hist li.entrada{border-left-color:var(--ok)}
 .tec.princ{border:2px solid var(--cyan)}.hist li.uso{border-left-color:var(--cyan)}.hist li.devolucao,.hist li.ajuste{border-left-color:var(--mute)}
@@ -236,7 +238,22 @@ form{padding:14px}
 <h2 class="sec">Equipe</h2>
 <p class="note">Admin: lança entregas, devoluções e ajustes de estoque, cadastra materiais, exclui demandas, fecha demandas sem evidência e define os papéis. Técnico: cria e agenda demandas, envia fotos e localização, comenta, registra material usado e marca Feito/Não feito (Feito exige foto e localização).</p>
 <div id="plist"></div>
-<p class="note">Para incluir alguém novo: crie o usuário no Supabase (Authentication → Users → Add user, marcando Auto Confirm). Ele aparece aqui depois do primeiro acesso.</p>
+<form id="cadf" class="adm">
+<h2>➕ Cadastrar funcionário</h2>
+<p class="note full">Preencha uma vez e escolha onde ele vai ter acesso. A mesma senha vale para os dois.</p>
+<label class="full">Nome completo<input id="cfn" required maxlength="80" autocomplete="off" placeholder="Ex.: Jarlison Silva"></label>
+<label class="chk full"><input type="checkbox" id="cfp" checked> Acesso ao painel de demandas</label>
+<label class="cfp" style="grid-column:span 2">E-mail (login do painel)<input id="cfe" type="email" maxlength="120" autocomplete="off" placeholder="nome@email.com"></label>
+<label class="cfp" style="grid-column:span 2">Papel no painel<select id="cfpap"><option value="tecnico">Técnico</option><option value="admin">Admin</option></select></label>
+<label class="chk full"><input type="checkbox" id="cfz" checked> Acesso ao app de ponto</label>
+<label class="cfz" style="grid-column:span 2">WhatsApp (login do ponto)<input id="cfw" type="tel" inputmode="tel" autocomplete="off" placeholder="(45) 99999-9999"></label>
+<label class="cfz" style="grid-column:span 2">CPF<input id="cfc" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00"></label>
+<label class="cfz full">Endereço (opcional)<input id="cfa" maxlength="160" autocomplete="off" placeholder="Rua, número, bairro, cidade"></label>
+<label class="full">Senha (mínimo 6)<input id="cfs" type="text" minlength="6" required autocomplete="new-password"></label>
+<p class="note full" id="cfnote">No primeiro acesso ao ponto, o funcionário tira a foto e aceita os termos no celular dele.</p>
+<button class="add" type="submit" id="cfok">Cadastrar funcionário</button>
+</form>
+<p class="note">Quem você cadastrar aqui já pode entrar. No painel, ele aparece na lista acima na hora.</p>
 </section>
 </main>
 
@@ -462,6 +479,35 @@ $('#plist').addEventListener('change',async e=>{const el=e.target.closest('[data
   const {error}=await sb.from('perfis').update({papel:el.value}).eq('user_id',id);
   if(error){msg(error.message.includes('pelo menos um')?'O sistema precisa ter pelo menos um administrador.':'Não foi possível mudar: '+error.message);el.value=old.papel;return}
   perfis.set(id,{...old,papel:el.value});msg('Papel atualizado.');render()});
+
+/* Cadastro de funcionário (admin) */
+const FN_PAINEL=SUPABASE_URL+'/functions/v1/criar-usuario';
+const FN_PONTO='https://bqslfwpglfkdbodirtci.supabase.co/functions/v1/cadastro-admin';
+const PONTO_KEY='sb_publishable_8JwlW-YdxBe6HSZ_MSLnqA_7Pbq3DSG';
+function cadVis(){const p=$('#cfp').checked,z=$('#cfz').checked;
+  document.querySelectorAll('#cadf .cfp').forEach(x=>x.hidden=!p);document.querySelectorAll('#cadf .cfz').forEach(x=>x.hidden=!z);
+  $('#cfe').required=p;$('#cfw').required=z;$('#cfc').required=z;$('#cfnote').hidden=!z}
+$('#cfp').addEventListener('change',cadVis);$('#cfz').addEventListener('change',cadVis);cadVis();
+async function chama(url,key,token,body){
+  const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',apikey:key,Authorization:'Bearer '+token},body:JSON.stringify(body)});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok||j.erro)throw new Error(j.erro||'Erro '+r.status);return j}
+$('#cadf').addEventListener('submit',async e=>{e.preventDefault();
+  const p=$('#cfp').checked,z=$('#cfz').checked,btn=$('#cfok');
+  if(!p&&!z){msg('Marque painel, ponto ou os dois.');return}
+  const nomeF=$('#cfn').value.trim(),senha=$('#cfs').value,cpf=$('#cfc').value.replace(/\D/g,''),zap=$('#cfw').value.replace(/\D/g,'');
+  if(senha.length<6){msg('A senha precisa ter pelo menos 6 caracteres.');return}
+  if(z&&cpf.length!==11){msg('CPF precisa ter 11 números.');return}
+  if(z&&(zap.length<10||zap.length>13)){msg('WhatsApp inválido. Coloque com DDD.');return}
+  const {data:{session}}=await sb.auth.getSession();if(!session){msg('Sua sessão expirou. Entre de novo.');return}
+  btn.disabled=true;btn.textContent='Cadastrando…';const ok=[],falhas=[];
+  if(p){try{const j=await chama(FN_PAINEL,SUPABASE_KEY,session.access_token,{nome:nomeF,email:$('#cfe').value.trim(),senha,papel:$('#cfpap').value});ok.push('painel');if(j.aviso)falhas.push(j.aviso)}catch(x){falhas.push('Painel: '+x.message)}}
+  if(z){try{await chama(FN_PONTO,PONTO_KEY,session.access_token,{nome:nomeF,cpf,whatsapp:zap,endereco:$('#cfa').value.trim(),senha});ok.push('ponto')}catch(x){falhas.push('Ponto: '+x.message)}}
+  btn.disabled=false;btn.textContent='Cadastrar funcionário';
+  if(ok.length&&!falhas.length){msg(nomeF.split(' ')[0]+' cadastrado no '+ok.join(' e no ')+'.');$('#cadf').reset();cadVis();}
+  else msg((ok.length?'Cadastrado no '+ok.join(' e no ')+'. ':'')+falhas.join(' · '));
+  if(ok.includes('painel')){const {data}=await sb.from('perfis').select('*');if(data){perfis=new Map(data.map(x=>[x.user_id,x]));render()}}
+});
 
 /* Login */
 async function entrou(user){
