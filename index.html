@@ -90,7 +90,7 @@ input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;pad
 <label>Técnico<select id="r"><option value="">Sem técnico</option><option>Jarlison</option><option>Gustavo</option><option>Robson</option><option>Jarlison e Gustavo</option></select></label>
 <label>Agendado para<input id="ag" type="datetime-local"></label>
 <label>Prazo<input id="d" type="date"></label>
-<label class="foto3" style="grid-column:span 2">Foto (opcional)<input id="ph" type="file" accept="image/*"></label>
+<label class="foto3" style="grid-column:span 2">Fotos (opcional, pode escolher várias)<input id="ph" type="file" accept="image/*" multiple></label>
 <button class="add" type="submit">Adicionar demanda</button>
 </form>
 <p class="note" id="sync">Conectando…</p>
@@ -188,7 +188,7 @@ form{padding:14px}
 <div class="filtros"><select id="ft" aria-label="Técnico"><option value="">Todos os técnicos</option><option>Jarlison</option><option>Gustavo</option><option>Robson</option></select>
 <input id="q" type="search" placeholder="Buscar demanda ou local" aria-label="Buscar"></div>
 <div id="view" role="dialog" aria-label="Foto"><img alt="Foto da demanda"><button type="button">Fechar</button></div>
-<input id="ph2" type="file" accept="image/*" hidden>
+<input id="ph2" type="file" accept="image/*" multiple hidden>
 <div id="cm" class="modal" role="dialog" aria-label="Comentários"><form id="cmf">
 <h2>Comentários</h2><p id="cmt" class="note"></p>
 <ul class="clist" id="cml"></ul>
@@ -360,6 +360,13 @@ async function enviaFoto(f){
   if(error){msg('Não foi possível enviar a foto: '+error.message);return null}
   msg('Foto enviada.');return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
 }
+async function enviaFotos(lista){
+  const fs=[...(lista||[])],out=[];
+  for(let i=0;i<fs.length;i++){ if(fs.length>1) msg('Enviando foto '+(i+1)+' de '+fs.length+'…');
+    const url=await enviaFoto(fs[i]); if(url) out.push({url,em:new Date().toISOString(),por:nome}); }
+  if(fs.length>1) msg(out.length+' de '+fs.length+' fotos enviadas.');
+  return out;
+}
 async function carregar(){
   const {data,error}=await sb.from('demandas').select('*').order('criado',{ascending:false}).limit(1000);
   if(error){msg('Erro ao carregar: '+error.message);return}
@@ -393,7 +400,7 @@ async function upd(id,patch){
 $('#f').addEventListener('submit',async e=>{
   e.preventDefault();const t=$('#t').value.trim();if(!t)return;
   const btn=$('#f .add');btn.disabled=true;
-  const fu=await enviaFoto($('#ph').files[0]);const fotos=fu?[{url:fu,em:new Date().toISOString(),por:nome}]:[];
+  const fotos=await enviaFotos($('#ph').files);
   const row={titulo:t,local:$('#l').value.trim(),tipo:$('#c').value,prioridade:$('#p').value,resp:$('#r').value||null,agendado:dIso($('#ag').value),prazo:$('#d').value||null,status:'aberta',fotos,criado_por_nome:nome};
   const {data,error}=await sb.from('demandas').insert(row).select().single();
   btn.disabled=false;
@@ -433,8 +440,8 @@ $('#list').addEventListener('click',async e=>{
   upd(id,{status:st,por_nome:st==='aberta'?null:nome,atualizado:new Date().toISOString()});
 });
 $('#ph2').addEventListener('change',async()=>{
-  const f=$('#ph2').files[0],id=upId;$('#ph2').value='';if(!f||!items.get(id))return;
-  const url=await enviaFoto(f);if(url){const cur=items.get(id);upd(id,{fotos:[...fotosDe(cur),{url,em:new Date().toISOString(),por:nome}]})}
+  const fs=[...$('#ph2').files],id=upId;$('#ph2').value='';if(!fs.length||!items.get(id))return;
+  const novas=await enviaFotos(fs);if(novas.length){const cur=items.get(id);upd(id,{fotos:[...fotosDe(cur),...novas]})}
 });
 $('#view').addEventListener('click',e=>{if(e.target.tagName!=='IMG')$('#view').classList.remove('on')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){$('#view').classList.remove('on');fechaAg();document.querySelectorAll('.modal').forEach(m=>m.classList.remove('on'));cmId=null;mmId=null}});
