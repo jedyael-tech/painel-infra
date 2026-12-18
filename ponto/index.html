@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NovaNet Ponto</title>
+<link rel="icon" href="../logo.jpg">
+<link rel="apple-touch-icon" href="../logo.jpg">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="NovaNet Ponto">
+<meta name="theme-color" content="#0A1628">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A1628;--card:#12233D;--line:#23395B;--ink:#F1F5F9;--mute:#94A3B8;--cyan:#22D3EE;--ok:#34D399;--warn:#F59E0B;--no:#FF7A7A}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Inter,system-ui,sans-serif;min-height:100dvh}
+h1,h2{font-family:'Space Grotesk',Inter,sans-serif;margin:0;line-height:1.1}
+p{margin:0}
+button,input{font:inherit;font-size:16px}
+button{cursor:pointer;min-height:48px;border-radius:14px;border:0;font-weight:700}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.app{max-width:480px;margin:0 auto;padding:20px 20px calc(96px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.top{display:flex;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:8px;font-family:'Space Grotesk';font-weight:700;font-size:18px}
+.brand img{width:32px;height:32px;border-radius:9px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.row{display:flex;justify-content:space-between;gap:12px}
+.mute{color:var(--mute);font-size:14px}
+.big{font-size:20px;font-weight:700}
+.btn{background:var(--cyan);color:var(--bg);width:100%;font-size:17px}
+.btn2{background:transparent;color:var(--ink);border:1px solid var(--line);width:100%}
+.link{background:none;color:var(--cyan);min-height:44px;font-weight:600;padding:0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input[type=text],input[type=tel],input[type=password]{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.chk{flex-direction:row;align-items:flex-start;gap:10px;color:var(--ink);font-size:14px}
+.chk input{width:22px;height:22px;margin:0;accent-color:var(--cyan);flex:none}
+.err{color:var(--no);font-size:14px;min-height:1.2em}
+.ponto{width:200px;height:200px;border-radius:50%;background:var(--cyan);color:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;align-self:center;box-shadow:0 0 0 12px rgba(34,211,238,.15);font-size:20px}
+.ponto.saida{background:#60A5FA;box-shadow:0 0 0 12px rgba(96,165,250,.15)}
+.cam{position:relative;height:min(360px,48dvh);border-radius:20px;background:#111F36;border:1px solid var(--line);overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cam video,.cam img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.oval{position:relative;width:52%;aspect-ratio:3/4;border-radius:50%;border:3px solid var(--cyan);box-shadow:0 0 0 9999px rgba(10,22,40,.5)}
+.cam .tip{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:14px}
+.relogio{text-align:center;font-family:'Space Grotesk';font-size:56px;font-weight:700;color:var(--cyan)}
+.foto{width:84px;height:84px;border-radius:50%;border:2px dashed var(--cyan);background:var(--card);color:var(--cyan);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;padding:0}
+.foto img{width:100%;height:100%;object-fit:cover}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:8px 0 calc(10px + env(safe-area-inset-bottom));background:#0D1C33;border-top:1px solid var(--line)}
+nav button{background:none;color:var(--mute);font-size:12px;font-weight:600;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:72px}
+nav button[aria-current=page]{color:var(--cyan)}
+.lista{display:flex;flex-direction:column;gap:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;background:#1C3355}
+.tag.atraso{background:rgba(245,158,11,.18);color:var(--warn)}
+.ok{color:var(--ok)}
+.comp{text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.check{width:72px;height:72px;border-radius:50%;background:rgba(52,211,153,.15);display:flex;align-items:center;justify-content:center}
+.termos{font-size:14px;color:var(--mute);display:flex;flex-direction:column;gap:10px}
+.termos h2{color:var(--ink);font-size:20px}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+<!-- LOGIN -->
+<section id="v-login" hidden>
+  <div style="display:flex;flex-direction:column;gap:16px;padding-top:6vh">
+    <div class="brand" style="justify-content:center;font-size:24px"><img src="../logo.jpg" alt="">NovaNet Ponto</div>
+    <h1 style="text-align:center;font-size:26px">Entrar</h1>
+    <form id="f-login" style="display:flex;flex-direction:column;gap:12px">
+      <label>WhatsApp<input type="tel" id="l-zap" placeholder="(00) 00000-0000" autocomplete="tel" required></label>
+      <label>Senha<input type="password" id="l-senha" autocomplete="current-password" required></label>
+      <p class="err" id="l-err" role="alert"></p>
+      <button class="btn" type="submit">Entrar</button>
+    </form>
+    <button class="btn2" type="button" data-ir="cadastro">Primeiro acesso? Fazer cadastro</button>
+  </div>
+</section>
+
+<!-- CADASTRO -->
+<section id="v-cadastro" hidden>
+  <form id="f-cad" style="display:flex;flex-direction:column;gap:12px">
+    <div><p style="color:var(--cyan);font-size:13px;font-weight:600">CADASTRO</p><h1 style="font-size:26px;margin-top:4px">Seu cadastro</h1></div>
+    <div style="display:flex;align-items:center;gap:14px">
+      <button type="button" class="foto" id="c-fotobtn" aria-label="Tirar sua foto"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+      <div><p style="font-weight:600">Tirar sua foto</p><p class="mute">Ela fica no seu cadastro e confere seu rosto nas batidas</p></div>
+    </div>
+    <label>Código da empresa<input type="text" id="c-cod" placeholder="Ex.: 2E5011" autocapitalize="characters" required></label>
+    <label>Nome completo<input type="text" id="c-nome" autocomplete="name" required></label>
+    <label>CPF<input type="text" id="c-cpf" inputmode="numeric" placeholder="000.000.000-00" required></label>
+    <label>Endereço<input type="text" id="c-end" placeholder="Rua, número, bairro, cidade" required></label>
+    <label>WhatsApp<input type="tel" id="c-zap" placeholder="(00) 00000-0000" required></label>
+    <label>Crie uma senha<input type="password" id="c-senha" minlength="6" placeholder="Mínimo 6 dígitos" autocomplete="new-password" required></label>
+    <div class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px">
+      <p style="font-weight:600;font-size:14px">Termos do ponto</p>
+      <p class="mute" style="font-size:13px">O app guarda seu rosto e sua localização só na hora de cada batida. Você recebe um comprovante a cada batida. <button type="button" class="link" data-ir="termos" style="min-height:0;font-size:13px">Ler os termos completos</button></p>
+      <label class="chk"><input type="checkbox" id="c-aceite" required>Li e aceito os termos e o uso do meu rosto e da minha localização</label>
+    </div>
+    <p class="err" id="c-err" role="alert"></p>
+    <button class="btn" type="submit" id="c-ok">Criar meu cadastro</button>
+    <button class="btn2" type="button" data-ir="login">Já tenho cadastro</button>
+  </form>
+</section>
+
+<!-- TERMOS -->
+<section id="v-termos" hidden>
+  <div class="termos">
+    <h2>Termos do ponto eletrônico</h2>
+    <p>Versão 1, dezembro de 2026.</p>
+    <p><b>O que o app guarda:</b> seu nome, CPF, endereço, WhatsApp, uma foto do cadastro, e em cada batida a hora, uma foto do rosto e a localização do celular naquele momento.</p>
+    <p><b>Para que serve:</b> registrar sua jornada de trabalho, como pede a lei (Portaria 671 do Ministério do Trabalho), e conferir que foi você quem bateu o ponto.</p>
+    <p><b>Localização:</b> o app só pega a localização na hora da batida. Ele não acompanha você durante o dia.</p>
+    <p><b>Quem vê:</b> você e o gestor da sua empresa. Os dados ficam guardados em servidor no Brasil.</p>
+    <p><b>Suas batidas:</b> nenhuma batida pode ser apagada ou mudada. Se houver erro, o gestor faz uma correção, e fica registrado quem corrigiu e por quê.</p>
+    <p><b>Avisos:</b> você recebe no seu WhatsApp o comprovante de cada batida e avisos de atraso ou de saída não batida.</p>
+    <p><b>Seus direitos (LGPD):</b> você pode pedir para ver ou corrigir seus dados com o gestor da empresa.</p>
+    <p class="mute">[Texto de exemplo. Revisar com o contador ou advogado antes do uso oficial.]</p>
+    <button class="btn2" type="button" data-voltar>Voltar</button>
+  </div>
+</section>
+
+<!-- INÍCIO -->
+<section id="v-inicio" hidden>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="top"><div class="brand"><img src="../logo.jpg" alt="">NovaNet Ponto</div><button class="btn2" style="width:auto;padding:0 14px;min-height:44px;font-weight:600" id="sair">Sair</button></div>
+    <div><p class="mute" id="i-data"></p><h1 style="font-size:28px;margin-top:4px" id="i-ola"></h1></div>
+    <div class="card row">
+      <div><p class="mute">Seu horário hoje</p><p class="big" id="i-hor"></p></div>
+      <div style="text-align:right"><p class="mute">Horas no mês</p><p class="big" id="i-mes">--</p></div>
+    </div>
+    <button class="ponto" id="i-bater" type="button">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="10" r="2.5"/><path d="M8 16c1-2 2.5-3 4-3s3 1 4 3"/></svg>
+      <span id="i-bater-txt">Bater entrada</span>
+    </button>
+    <p class="mute" style="text-align:center">Você vai mostrar o rosto na próxima tela</p>
+    <div class="card lista"><p style="font-weight:600">Meu ponto de hoje</p><div id="i-hoje" class="lista"></div></div>
+  </div>
+</section>
+
+<!-- BATER -->
+<section id="v-bater" hidden>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;align-items:center;gap:12px"><button class="btn2" style="width:44px;min-height:44px;padding:0" data-voltar aria-label="Voltar">‹</button><h1 style="font-size:22px" id="b-tit">Bater entrada</h1></div>
+    <div><p class="relogio" id="b-hora"></p><p class="mute" style="text-align:center" id="b-data"></p></div>
+    <div class="cam" id="b-cam"><video id="b-video" playsinline muted autoplay></video><img id="b-snap" alt="Sua foto" hidden><div class="oval"></div><p class="tip" id="b-tip">Coloque seu rosto dentro do círculo</p></div>
+    <div class="card" style="display:flex;gap:10px;align-items:center;padding:12px 14px">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#22D3EE" stroke-width="2" aria-hidden="true" style="flex:none"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
+      <div><p style="font-size:14px;font-weight:600">Sua localização agora</p><p class="mute" style="font-size:13px" id="b-loc">Buscando…</p></div>
+    </div>
+    <p class="err" id="b-err" role="alert"></p>
+    <button class="btn" type="button" id="b-ok" style="min-height:56px">Confirmar entrada</button>
+  </div>
+</section>
+
+<!-- COMPROVANTE -->
+<section id="v-comp" hidden>
+  <div class="comp" style="padding-top:8vh">
+    <div class="check"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#34D399" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></div>
+    <h1 style="font-size:26px" id="k-tit">Ponto registrado</h1>
+    <div class="card lista" style="width:100%;text-align:left" id="k-det"></div>
+    <p class="mute">O comprovante também vai para o seu WhatsApp.</p>
+    <button class="btn" type="button" data-ir="inicio">Voltar ao início</button>
+  </div>
+</section>
+
+<!-- HISTÓRICO -->
+<section id="v-hist" hidden>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <h1 style="font-size:26px">Histórico</h1>
+    <div class="card lista" id="h-lista"></div>
+  </div>
+</section>
+
+</div>
+
+<nav id="nav" hidden>
+  <button data-ir="inicio" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9H3z"/></svg>Início</button>
+  <button data-ir="hist"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Histórico</button>
+</nav>
+
+<input type="file" id="c-fotoinput" accept="image/*" capture="user" hidden>
+
+<script>
+const SB = supabase.createClient('https://bqslfwpglfkdbodirtci.supabase.co','sb_publishable_8JwlW-YdxBe6HSZ_MSLnqA_7Pbq3DSG');
+const FN = 'https://bqslfwpglfkdbodirtci.supabase.co/functions/v1/criar-conta';
+const TERMOS = 'v1-2026-12';
+const $ = id => document.getElementById(id);
+const so = s => String(s||'').replace(/\D/g,'');
+const emailDe = z => so(z) + '@ponto.novanetce.com.br';
+const hm = d => d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',timeZone:'America/Fortaleza'});
+const dia = d => d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Fortaleza'});
+const diaCurto = d => d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Fortaleza'});
+const chaveDia = d => d.toLocaleDateString('en-CA',{timeZone:'America/Fortaleza'});
+let perfil=null, batidasHoje=[], historia=[], pilha=[], stream=null, local=null, fotoCad=null, relogioT=null;
+
+function ir(v, voltar){
+  const atual = document.querySelector('section:not([hidden])');
+  if(atual && !voltar && atual.id!=='v-'+v) pilha.push(atual.id.slice(2));
+  document.querySelectorAll('section').forEach(s=>s.hidden = s.id!=='v-'+v);
+  $('nav').hidden = !['inicio','hist'].includes(v);
+  document.querySelectorAll('nav button').forEach(b=>b.dataset.ir===v ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current'));
+  if(v!=='bater') pararCamera();
+  if(v==='inicio') carregar();
+  if(v==='hist') historico();
+  if(v==='bater') abrirBater();
+  window.scrollTo(0,0);
+}
+document.addEventListener('click', e=>{
+  const b = e.target.closest('[data-ir]'); if(b){ e.preventDefault(); ir(b.dataset.ir); }
+  if(e.target.closest('[data-voltar]')) ir(pilha.pop()||'inicio', true);
+});
+
+// LOGIN
+$('f-login').onsubmit = async e=>{
+  e.preventDefault(); $('l-err').textContent='';
+  const {error} = await SB.auth.signInWithPassword({email:emailDe($('l-zap').value), password:$('l-senha').value});
+  if(error){ $('l-err').textContent='WhatsApp ou senha errados.'; return; }
+  await iniciar();
+};
+$('sair').onclick = async()=>{ await SB.auth.signOut(); perfil=null; pilha=[]; ir('login'); };
+
+// FOTO DO CADASTRO
+$('c-fotobtn').onclick = ()=> $('c-fotoinput').click();
+$('c-fotoinput').onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  fotoCad = await reduzir(f);
+  $('c-fotobtn').innerHTML = '<img alt="Sua foto" src="'+URL.createObjectURL(fotoCad)+'">';
+};
+function reduzir(arquivoOuCanvas){
+  return new Promise(res=>{
+    const pronto = c=>c.toBlob(b=>res(b),'image/jpeg',.8);
+    if(arquivoOuCanvas instanceof HTMLCanvasElement) return pronto(arquivoOuCanvas);
+    const img = new Image();
+    img.onload = ()=>{ const k=Math.min(1,640/Math.max(img.width,img.height)); const c=document.createElement('canvas'); c.width=img.width*k; c.height=img.height*k; c.getContext('2d').drawImage(img,0,0,c.width,c.height); pronto(c); };
+    img.src = URL.createObjectURL(arquivoOuCanvas);
+  });
+}
+
+// CADASTRO
+$('f-cad').onsubmit = async e=>{
+  e.preventDefault(); const err=$('c-err'); err.textContent='';
+  if(!fotoCad){ err.textContent='Tire sua foto primeiro.'; return; }
+  if(so($('c-cpf').value).length!==11){ err.textContent='CPF precisa ter 11 números.'; return; }
+  $('c-ok').disabled=true; $('c-ok').textContent='Criando…';
+  try{
+    const r = await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json','apikey':'sb_publishable_8JwlW-YdxBe6HSZ_MSLnqA_7Pbq3DSG'},body:JSON.stringify({codigo:$('c-cod').value.trim(),whatsapp:$('c-zap').value,senha:$('c-senha').value})});
+    const j = await r.json(); if(!r.ok) throw new Error(j.erro||'Erro no cadastro');
+    const {error:e1} = await SB.auth.signInWithPassword({email:j.email,password:$('c-senha').value}); if(e1) throw new Error('Conta criada, mas não deu pra entrar. Tente o login.');
+    const {error:e2} = await SB.rpc('cadastrar_funcionario',{p_codigo:$('c-cod').value.trim(),p_nome:$('c-nome').value.trim(),p_cpf:so($('c-cpf').value),p_endereco:$('c-end').value.trim(),p_whatsapp:so($('c-zap').value),p_versao_termos:TERMOS,p_dispositivo:navigator.userAgent.slice(0,200)});
+    if(e2) throw new Error(/cpf|duplicate/i.test(e2.message)?'Esse CPF já está cadastrado.':e2.message);
+    const {data:{user}} = await SB.auth.getUser();
+    const path = user.id+'/cadastro.jpg';
+    const {error:e3} = await SB.storage.from('fotos').upload(path, fotoCad, {contentType:'image/jpeg',upsert:false});
+    if(!e3) await SB.rpc('salvar_foto_cadastro',{p_path:path});
+    await iniciar();
+  }catch(x){ err.textContent=x.message; }
+  $('c-ok').disabled=false; $('c-ok').textContent='Criar meu cadastro';
+};
+
+// INÍCIO
+async function iniciar(){
+  const {data:{session}} = await SB.auth.getSession();
+  if(!session){ ir('login'); return; }
+  const {data} = await SB.from('perfis').select('*').eq('id',session.user.id).maybeSingle();
+  if(!data){ ir('cadastro'); return; }
+  perfil = data; pilha=[]; ir('inicio');
+}
+async function carregar(){
+  if(!perfil) return;
+  const agora = new Date();
+  $('i-data').textContent = dia(agora).replace(/^./,c=>c.toUpperCase());
+  const h = +agora.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/Fortaleza'});
+  $('i-ola').textContent = (h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', '+perfil.nome.split(' ')[0];
+  $('i-hor').textContent = perfil.horario_entrada.slice(0,5)+' às '+perfil.horario_saida.slice(0,5);
+  const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString();
+  const {data} = await SB.from('batidas').select('*').eq('perfil_id',perfil.id).gte('registrada_em',inicioMes).order('registrada_em');
+  const bs = data||[];
+  batidasHoje = bs.filter(b=>chaveDia(new Date(b.registrada_em))===chaveDia(agora));
+  // horas do mês: soma entrada → saída de cada dia
+  let min=0; const porDia={};
+  bs.forEach(b=>{ const k=chaveDia(new Date(b.registrada_em)); (porDia[k]=porDia[k]||[]).push(b); });
+  Object.values(porDia).forEach(l=>{ let ent=null; l.forEach(b=>{ if(b.tipo==='entrada') ent=new Date(b.registrada_em); else if(ent){ min+=(new Date(b.registrada_em)-ent)/60000; ent=null; } }); });
+  $('i-mes').textContent = String(Math.floor(min/60)).padStart(2,'0')+'h '+String(Math.round(min%60)).padStart(2,'0')+'m';
+  const ultima = batidasHoje[batidasHoje.length-1];
+  const prox = ultima && ultima.tipo==='entrada' ? 'saida' : 'entrada';
+  $('i-bater').dataset.tipo = prox;
+  $('i-bater').classList.toggle('saida', prox==='saida');
+  $('i-bater-txt').textContent = prox==='saida'?'Bater saída':'Bater entrada';
+  const linha=(t,b)=>'<div class="item"><span>'+t+'</span><span class="'+(b?'ok':'mute')+'">'+(b?hm(new Date(b.registrada_em))+atrasoTag(b):'ainda não batida')+'</span></div>';
+  const ents = batidasHoje.filter(b=>b.tipo==='entrada'), sais = batidasHoje.filter(b=>b.tipo==='saida');
+  let html='';
+  const n = Math.max(1, ents.length);
+  for(let i=0;i<n;i++){ const suf = n>1?' '+(i+1):''; html+=linha('Entrada'+suf,ents[i])+linha('Saída'+suf,sais[i]); }
+  $('i-hoje').innerHTML = html;
+}
+function atrasoTag(b){
+  if(b.tipo!=='entrada') return '';
+  const d = new Date(b.registrada_em);
+  const [H,M] = perfil.horario_entrada.split(':').map(Number);
+  const hh = +d.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/Fortaleza'}), mm = d.getMinutes();
+  const atraso = hh*60+mm - (H*60+M);
+  return atraso>5 && batidasHoje.indexOf(b)<=0 ? ' <span class="tag atraso">'+atraso+' min de atraso</span>' : '';
+}
+$('i-bater').onclick = ()=> ir('bater');
+
+// BATER
+async function abrirBater(){
+  const tipo = $('i-bater').dataset.tipo||'entrada';
+  const t = tipo==='saida'?'saída':'entrada';
+  $('b-tit').textContent='Bater '+t; $('b-ok').textContent='Confirmar '+t; $('b-err').textContent='';
+  $('b-snap').hidden=true; $('b-video').hidden=false; $('b-tip').textContent='Coloque seu rosto dentro do círculo';
+  const tick=()=>{ const n=new Date(); $('b-hora').textContent=hm(n); $('b-data').textContent=dia(n); };
+  tick(); clearInterval(relogioT); relogioT=setInterval(tick,1000);
+  try{ stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false}); $('b-video').srcObject=stream; }
+  catch(_){ $('b-tip').textContent='Libere a câmera para bater o ponto'; }
+  local=null; $('b-loc').textContent='Buscando…';
+  if(!navigator.geolocation){ $('b-loc').textContent='Este celular não informa a localização'; return; }
+  navigator.geolocation.getCurrentPosition(async p=>{
+    local={lat:p.coords.latitude,lng:p.coords.longitude,prec:p.coords.accuracy,end:null};
+    $('b-loc').textContent='Precisão de '+Math.round(p.coords.accuracy)+' m · pega só nesta batida';
+    try{ const r=await fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat='+local.lat+'&lon='+local.lng,{headers:{'Accept-Language':'pt-BR'}}); const j=await r.json(); if(j.display_name){ local.end=j.display_name.split(',').slice(0,3).join(','); $('b-loc').textContent=local.end+' · pega só nesta batida'; } }catch(_){}
+  }, ()=>{ $('b-loc').textContent='Libere a localização para bater o ponto'; }, {enableHighAccuracy:true,timeout:15000});
+}
+function pararCamera(){ if(stream){ stream.getTracks().forEach(t=>t.stop()); stream=null; } clearInterval(relogioT); }
+$('b-ok').onclick = async ()=>{
+  const err=$('b-err'); err.textContent='';
+  const v=$('b-video');
+  if(!stream || !v.videoWidth){ err.textContent='Libere a câmera para bater o ponto.'; return; }
+  if(!local){ err.textContent='Ainda buscando sua localização. Libere a localização e espere um instante.'; return; }
+  const c=document.createElement('canvas'); const k=Math.min(1,640/v.videoWidth); c.width=v.videoWidth*k; c.height=v.videoHeight*k; c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+  const blob = await reduzir(c);
+  $('b-snap').src=URL.createObjectURL(blob); $('b-snap').hidden=false; v.hidden=true;
+  $('b-ok').disabled=true; $('b-ok').textContent='Registrando…';
+  try{
+    const path = perfil.id+'/'+Date.now()+'.jpg';
+    const {error:eu} = await SB.storage.from('fotos').upload(path, blob, {contentType:'image/jpeg'});
+    if(eu) throw new Error('Não deu pra enviar a foto. Veja sua internet.');
+    const tipo=$('i-bater').dataset.tipo||'entrada';
+    const {data,error} = await SB.rpc('bater_ponto',{p_tipo:tipo,p_latitude:local.lat,p_longitude:local.lng,p_precisao_m:local.prec,p_rosto_ok:true,p_foto_path:path,p_endereco:local.end,p_dispositivo:navigator.userAgent.slice(0,200)});
+    if(error) throw new Error('Não deu pra registrar. Tente de novo.');
+    pararCamera();
+    const d=new Date(data.registrada_em);
+    $('k-tit').textContent = (tipo==='saida'?'Saída':'Entrada')+' registrada';
+    $('k-det').innerHTML = '<div class="item"><span class="mute">Nome</span><span></span></div><div class="item"><span class="mute">Data</span><span>'+diaCurto(d)+'</span></div><div class="item"><span class="mute">Hora</span><span>'+hm(d)+'</span></div><div class="item"><span class="mute">Registro nº</span><span>'+data.nsr+'</span></div><div class="item"><span class="mute">Local</span><span></span></div>';
+    const sp=$('k-det').querySelectorAll('.item span:last-child'); sp[0].textContent=perfil.nome; sp[4].textContent=local.end||(local.lat.toFixed(5)+', '+local.lng.toFixed(5));
+    pilha=[]; ir('comp');
+  }catch(x){ err.textContent=x.message; $('b-snap').hidden=true; v.hidden=false; }
+  $('b-ok').disabled=false; $('b-ok').textContent='Confirmar '+(( $('i-bater').dataset.tipo)==='saida'?'saída':'entrada');
+};
+
+// HISTÓRICO
+async function historico(){
+  const {data} = await SB.from('batidas').select('*').eq('perfil_id',perfil.id).order('registrada_em',{ascending:false}).limit(60);
+  const l=$('h-lista');
+  if(!data||!data.length){ l.innerHTML='<p class="mute">Nenhuma batida ainda.</p>'; return; }
+  l.innerHTML = data.map(b=>{ const d=new Date(b.registrada_em); return '<div class="item"><span>'+diaCurto(d)+' · '+(b.tipo==='entrada'?'Entrada':'Saída')+'</span><span>'+hm(d)+' <span class="tag">nº '+b.nsr+'</span></span></div>'; }).join('');
+}
+
+iniciar();
+</script>
+</body>
+</html>
