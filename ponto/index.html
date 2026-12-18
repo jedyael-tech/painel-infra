@@ -77,13 +77,13 @@ nav button[aria-current=page]{color:var(--cyan)}
 .meses button[aria-pressed=true]{background:var(--cyan);color:var(--bg);border-color:var(--cyan)}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
 .cal .sem{text-align:center;font-size:12px;color:var(--mute);font-weight:600;padding-bottom:2px}
-.cal button{aspect-ratio:1;min-height:0;border-radius:12px;background:var(--card);border:1px solid var(--line);color:var(--ink);font-family:'Space Grotesk';font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
-.cal button.off{background:transparent;color:var(--mute);font-weight:600;border-style:dashed}
-.cal button.fer{color:var(--warn);border-color:rgba(245,158,11,.5)}
-.cal button.hoje{border:2px solid var(--cyan)}
-.cal button[aria-pressed=true]{background:#1E3A5F;border-color:var(--cyan)}
-.cal i{width:6px;height:6px;border-radius:3px;display:block}
-.cal i.ok{background:var(--ok)}.cal i.no{background:var(--warn)}.cal i.vz{background:transparent}
+.cal button{aspect-ratio:1;min-height:0;border-radius:12px;background:#15803D;border:2px solid #15803D;color:#fff;font-family:'Space Grotesk';font-size:17px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0}
+.cal button.off{background:#B91C1C;border-color:#B91C1C}
+.cal button.fer{border-color:#FACC15}
+.cal button.hoje{box-shadow:0 0 0 2px var(--bg),0 0 0 4px #fff}
+.cal button[aria-pressed=true]{border-color:var(--cyan);border-width:3px}
+.cal i{width:7px;height:7px;border-radius:4px;display:block}
+.cal i.ok{background:#fff}.cal i.no{background:#FACC15}.cal i.vz{background:transparent}
 .legenda{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mute)}
 .legenda span{display:flex;align-items:center;gap:6px}
 .legenda b{width:12px;height:12px;border-radius:4px;display:inline-block}
@@ -206,11 +206,11 @@ nav button[aria-current=page]{color:var(--cyan)}
     </div>
     <div class="card" id="e-det" style="display:flex;flex-direction:column;gap:4px"></div>
     <div class="legenda">
-      <span><b style="background:var(--card);border:1px solid var(--line)"></b>Trabalho</span>
-      <span><b style="border:1px dashed var(--mute)"></b>Folga</span>
-      <span><b style="border:1px solid var(--warn)"></b>Feriado</span>
-      <span><i style="width:8px;height:8px;border-radius:4px;background:var(--ok);display:inline-block"></i>Ponto completo</span>
-      <span><i style="width:8px;height:8px;border-radius:4px;background:var(--warn);display:inline-block"></i>Faltou batida</span>
+      <span><b style="background:#15803D"></b>Dia de trabalho</span>
+      <span><b style="background:#B91C1C"></b>Folga</span>
+      <span><b style="background:#B91C1C;border:2px solid #FACC15"></b>Feriado</span>
+      <span><i style="width:8px;height:8px;border-radius:4px;background:#fff;display:inline-block"></i>Ponto completo</span>
+      <span><i style="width:8px;height:8px;border-radius:4px;background:#FACC15;display:inline-block"></i>Faltou batida</span>
     </div>
     <p class="mute" id="e-resumo"></p>
   </div>
