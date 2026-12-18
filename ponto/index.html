@@ -273,7 +273,9 @@ async function carregar(){
   $('i-data').textContent = dia(agora).replace(/^./,c=>c.toUpperCase());
   const h = +agora.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/Fortaleza'});
   $('i-ola').textContent = (h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+', '+perfil.nome.split(' ')[0];
-  $('i-hor').textContent = perfil.horario_entrada.slice(0,5)+' às '+perfil.horario_saida.slice(0,5);
+  const f=t=>t.slice(0,5);
+  $('i-hor').textContent = temAlmoco() ? f(perfil.horario_entrada)+'–'+f(perfil.intervalo_inicio)+' · '+f(perfil.intervalo_fim)+'–'+f(perfil.horario_saida) : f(perfil.horario_entrada)+' às '+f(perfil.horario_saida);
+  $('i-hor').style.fontSize = temAlmoco() ? '17px' : '';
   const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1).toISOString();
   const {data} = await SB.from('batidas').select('*').eq('perfil_id',perfil.id).gte('registrada_em',inicioMes).order('registrada_em');
   const bs = data||[];
@@ -285,30 +287,35 @@ async function carregar(){
   $('i-mes').textContent = String(Math.floor(min/60)).padStart(2,'0')+'h '+String(Math.round(min%60)).padStart(2,'0')+'m';
   const ultima = batidasHoje[batidasHoje.length-1];
   const prox = ultima && ultima.tipo==='entrada' ? 'saida' : 'entrada';
+  const nomes = rotulos(), i = batidasHoje.length;
+  const rot = nomes[i] || (prox==='entrada'?'Entrada extra':'Saída extra');
   $('i-bater').dataset.tipo = prox;
+  $('i-bater').dataset.rotulo = rot;
   $('i-bater').classList.toggle('saida', prox==='saida');
-  $('i-bater-txt').textContent = prox==='saida'?'Bater saída':'Bater entrada';
-  const linha=(t,b)=>'<div class="item"><span>'+t+'</span><span class="'+(b?'ok':'mute')+'">'+(b?hm(new Date(b.registrada_em))+atrasoTag(b):'ainda não batida')+'</span></div>';
-  const ents = batidasHoje.filter(b=>b.tipo==='entrada'), sais = batidasHoje.filter(b=>b.tipo==='saida');
+  $('i-bater-txt').textContent = 'Bater '+rot.charAt(0).toLowerCase()+rot.slice(1);
+  const linha=(t,b,k)=>'<div class="item"><span>'+t+'</span><span class="'+(b?'ok':'mute')+'">'+(b?hm(new Date(b.registrada_em))+atrasoTag(b,k):'ainda não batida')+'</span></div>';
   let html='';
-  const n = Math.max(1, ents.length);
-  for(let i=0;i<n;i++){ const suf = n>1?' '+(i+1):''; html+=linha('Entrada'+suf,ents[i])+linha('Saída'+suf,sais[i]); }
+  const n = Math.max(nomes.length, batidasHoje.length);
+  for(let k=0;k<n;k++) html+=linha(nomes[k]||(k%2?'Saída extra':'Entrada extra'), batidasHoje[k], k);
   $('i-hoje').innerHTML = html;
 }
-function atrasoTag(b){
-  if(b.tipo!=='entrada') return '';
+function temAlmoco(){ return !!(perfil.intervalo_inicio && perfil.intervalo_fim); }
+function rotulos(){ return temAlmoco() ? ['Entrada','Saída pro almoço','Volta do almoço','Saída'] : ['Entrada','Saída']; }
+function previsto(k){ const l = temAlmoco() ? [perfil.horario_entrada,perfil.intervalo_inicio,perfil.intervalo_fim,perfil.horario_saida] : [perfil.horario_entrada,perfil.horario_saida]; return l[k]; }
+function atrasoTag(b,k){
+  if(b.tipo!=='entrada' || !previsto(k)) return '';
   const d = new Date(b.registrada_em);
-  const [H,M] = perfil.horario_entrada.split(':').map(Number);
+  const [H,M] = previsto(k).split(':').map(Number);
   const hh = +d.toLocaleString('en-US',{hour:'numeric',hour12:false,timeZone:'America/Fortaleza'}), mm = d.getMinutes();
   const atraso = hh*60+mm - (H*60+M);
-  return atraso>5 && batidasHoje.indexOf(b)<=0 ? ' <span class="tag atraso">'+atraso+' min de atraso</span>' : '';
+  return atraso>5 ? ' <span class="tag atraso">'+atraso+' min de atraso</span>' : '';
 }
 $('i-bater').onclick = ()=> ir('bater');
 
 // BATER
 async function abrirBater(){
-  const tipo = $('i-bater').dataset.tipo||'entrada';
-  const t = tipo==='saida'?'saída':'entrada';
+  const r = $('i-bater').dataset.rotulo||'Entrada';
+  const t = r.charAt(0).toLowerCase()+r.slice(1);
   $('b-tit').textContent='Bater '+t; $('b-ok').textContent='Confirmar '+t; $('b-err').textContent='';
   $('b-snap').hidden=true; $('b-video').hidden=false; $('b-tip').textContent='Coloque seu rosto dentro do círculo';
   const tick=()=>{ const n=new Date(); $('b-hora').textContent=hm(n); $('b-data').textContent=dia(n); };
@@ -342,12 +349,12 @@ $('b-ok').onclick = async ()=>{
     if(error) throw new Error('Não deu pra registrar. Tente de novo.');
     pararCamera();
     const d=new Date(data.registrada_em);
-    $('k-tit').textContent = (tipo==='saida'?'Saída':'Entrada')+' registrada';
+    $('k-tit').textContent = ($('i-bater').dataset.rotulo||'Ponto')+' registrada';
     $('k-det').innerHTML = '<div class="item"><span class="mute">Nome</span><span></span></div><div class="item"><span class="mute">Data</span><span>'+diaCurto(d)+'</span></div><div class="item"><span class="mute">Hora</span><span>'+hm(d)+'</span></div><div class="item"><span class="mute">Registro nº</span><span>'+data.nsr+'</span></div><div class="item"><span class="mute">Local</span><span></span></div>';
     const sp=$('k-det').querySelectorAll('.item span:last-child'); sp[0].textContent=perfil.nome; sp[4].textContent=local.end||(local.lat.toFixed(5)+', '+local.lng.toFixed(5));
     pilha=[]; ir('comp');
   }catch(x){ err.textContent=x.message; $('b-snap').hidden=true; v.hidden=false; }
-  $('b-ok').disabled=false; $('b-ok').textContent='Confirmar '+(( $('i-bater').dataset.tipo)==='saida'?'saída':'entrada');
+  $('b-ok').disabled=false; const r2=$('i-bater').dataset.rotulo||'Entrada'; $('b-ok').textContent='Confirmar '+r2.charAt(0).toLowerCase()+r2.slice(1);
 };
 
 // HISTÓRICO
