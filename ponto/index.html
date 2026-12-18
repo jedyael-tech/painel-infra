@@ -264,7 +264,7 @@ const hm = d => d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',ti
 const dia = d => d.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Fortaleza'});
 const diaCurto = d => d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',timeZone:'America/Fortaleza'});
 const chaveDia = d => d.toLocaleDateString('en-CA',{timeZone:'America/Fortaleza'});
-let perfil=null, batidasHoje=[], historia=[], pilha=[], stream=null, local=null, fotoCad=null, relogioT=null;
+let empresa={}, perfil=null, batidasHoje=[], historia=[], pilha=[], stream=null, local=null, fotoCad=null, relogioT=null;
 
 function ir(v, voltar){
   const atual = document.querySelector('section:not([hidden])');
@@ -339,6 +339,8 @@ async function iniciar(){
   const {data} = await SB.from('perfis').select('*').eq('id',session.user.id).maybeSingle();
   if(!data){ ir('cadastro'); return; }
   perfil = data;
+  const {data:emp} = await SB.from('empresas').select('rodizio_inicio,rodizio_ciclo').maybeSingle();
+  empresa = emp || {};
   const {count} = await SB.from('aceites_termos').select('id',{count:'exact',head:true}).eq('perfil_id',data.id);
   if(!data.foto_path || !count){
     $('k-fotolinha').hidden = !!data.foto_path; $('k-termoslinha').hidden = !!count;
@@ -476,7 +478,7 @@ const DIAS=['dom','seg','ter','qua','qui','sex','sáb'];
 let mesRef=null;
 function escolherExc(lista, chave){
   const l=lista.filter(x=>x.data===chave), meu=l.find(x=>x.perfil_id===perfil.id), geral=l.find(x=>!x.perfil_id);
-  if(meu && meu.tipo==='horario_especial' && geral && geral.tipo==='feriado') return Object.assign({}, meu, {_feriado: geral.descricao||'feriado'});
+  if(meu && (meu.tipo==='horario_especial'||meu.tipo==='trabalho') && geral && geral.tipo==='feriado') return Object.assign({}, meu, {_feriado: geral.descricao||'feriado'});
   return meu || geral || null;
 }
 function horarioPadrao(){ const f=t=>t.slice(0,5); return temAlmoco() ? f(perfil.horario_entrada)+'–'+f(perfil.intervalo_inicio)+' · '+f(perfil.intervalo_fim)+'–'+f(perfil.horario_saida) : f(perfil.horario_entrada)+'–'+f(perfil.horario_saida); }
@@ -486,9 +488,18 @@ function diaEscala(d, ex){
     if(ex.tipo==='folga') return {off:true, txt:'Folga'+(ex.descricao?': '+ex.descricao:'')};
     if(ex.tipo==='ferias') return {off:true, txt:'Férias'};
     if(ex.tipo==='horario_especial') return {especial:true, fer:!!ex._feriado, txt:(ex._feriado?'Plantão no feriado: ':'')+(ex.entrada||'').slice(0,5)+'–'+(ex.saida||'').slice(0,5)+(ex.descricao?' · '+ex.descricao:''), n:2};
+    if(ex.tipo==='trabalho') return {fer:!!ex._feriado, txt:horarioPadrao(), n:rotulos().length};
   }
-  const iso = ((d.getDay()+6)%7)+1;
-  if(!(perfil.dias_semana||[1,2,3,4,5]).includes(iso)) return {off:true, txt:'Folga'};
+  const seg = (d.getDay()+6)%7;
+  if(perfil.rodizio_posicao!=null && empresa.rodizio_inicio && chaveDia(d) >= empresa.rodizio_inicio){
+    const [y,m,dd] = empresa.rodizio_inicio.split('-').map(Number);
+    const w = Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()) - Date.UTC(y,m-1,dd)) / (7*864e5));
+    const c = empresa.rodizio_ciclo||3, papel = (((w - perfil.rodizio_posicao) % c) + c) % c;
+    const folgas = papel===0 ? [5,6] : papel===1 ? [2,3] : [0,6];
+    if(folgas.includes(seg)) return {off:true, txt: papel===0 ? 'Folga (fim de semana)' : 'Folga'};
+    return {txt:horarioPadrao(), n:rotulos().length};
+  }
+  if(!(perfil.dias_semana||[1,2,3,4,5]).includes(seg+1)) return {off:true, txt:'Folga'};
   return {txt:horarioPadrao(), n:rotulos().length};
 }
 const MESES=['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
