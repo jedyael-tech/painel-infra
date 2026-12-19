@@ -64,7 +64,7 @@ header h1 b{color:var(--cyan)}
 <div class="stat"><strong id="nOk">0</strong><span>Feitas</span></div>
 <div class="stat"><strong id="nNo">0</strong><span>Não feitas</span></div>
 </div>
-<div class="navv" role="group" aria-label="Seção"><button type="button" data-v="demandas" aria-pressed="true">📋 Demandas</button><button type="button" data-v="estoque" aria-pressed="false">📦 Estoque</button><button type="button" data-v="equipe" class="soadm" aria-pressed="false">👥 Equipe</button></div>
+<div class="navv" role="group" aria-label="Seção"><button type="button" data-v="demandas" aria-pressed="true">📋 Demandas</button><button type="button" data-v="estoque" aria-pressed="false">📦 Estoque</button><button type="button" data-v="equipe" class="soadm" aria-pressed="false">👥 Equipe</button><a href="../ponto/" class="ponto-link">⏱ Ponto</a></div>
 </div></header>
 
 <style>
@@ -131,7 +131,7 @@ li.feito h3{text-decoration:line-through;color:var(--mute)}
 .clist small,.sub small{color:var(--mute)}
 .navv{display:flex;gap:8px;margin-top:14px}.navv button{white-space:nowrap;flex:1 1 0;padding:0 8px!important;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(22,217,240,.4);padding:0 16px}.navv button[aria-pressed=true]{background:var(--cyan);color:#04123a}
 #estoque,#equipe{display:none}body[data-v=estoque] #estoque,body[data-v=equipe] #equipe{display:block}body[data-v=estoque] #demandas,body[data-v=equipe] #demandas{display:none}
-.navv .soadm{display:none}body.admin .navv .soadm{display:block}
+.navv .ponto-link{white-space:nowrap;flex:1 1 0;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:600;border-radius:12px;padding:0 8px;min-height:44px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(22,217,240,.4)}.navv{gap:6px!important}.navv button,.navv .ponto-link{font-size:13.5px!important;padding:0 6px!important;min-width:0;flex:1 1 auto!important}.navv .soadm{display:none}body.admin .navv .soadm{display:block}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}.prow small{display:block;color:var(--mute);overflow-wrap:anywhere}
 .papel{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:1px 8px;background:var(--cyan);color:#04123a;margin-left:6px}
 .tecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px;margin:16px 0}
